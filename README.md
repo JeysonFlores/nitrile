@@ -1,3 +1,18 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/JeysonFlores/nitrile/refs/heads/main/Artwork/Nitrile.svg" width="130" height="130" alt="Icon" />
+</p>
+<h1 align="center">Nitrile</h1>
+<h4 align="center">LaTeX editor for MacOS</h4>
+
+<p align="center">
+  <a href="https://github.com/JeysonFlores/nitrile/blob/main/LICENSE">
+    <img src="https://img.shields.io/badge/License-GPL3.0-blue.svg?style=for-the-badge">
+  </a>
+  <a href="https://github.com/JeysonFlores/nitrile/releases">
+    <img src="https://img.shields.io/badge/Release-v%201.0-blue.svg?style=for-the-badge">
+  </a>
+</p>
+
 # Nitrile
 
 Open Nitrile.xcodeproj in Xcode 26 on macOS 26 or newer. Allow Swift Package Manager to resolve SwiftTerm and run the Nitrile scheme. Install MacTeX for pdfLaTeX.

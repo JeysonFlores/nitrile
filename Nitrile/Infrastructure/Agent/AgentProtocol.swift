@@ -6,14 +6,18 @@ typealias AgentJSON = [String: Any]
 struct AgentProtocol {
     let provider: AgentProvider
     let root: URL
+    private let instructions: String
     var session: String?
     private var ready = false
     private var prompt = ""
     private var streamed = false
+    private var messageID: String?
     private var permission: AgentJSON?
+    private var firstTurn = true
     private var nextID = 3
 
-    init(provider: AgentProvider, root: URL, session: String?) {
+    init(provider: AgentProvider, root: URL, session: String?, instructions: String) {
+        self.instructions = instructions
         self.provider = provider
         self.root = root
         self.session = session
@@ -25,7 +29,8 @@ struct AgentProtocol {
         case .gemini: return ["--acp"]
         case .claude:
             return ["-p", "--input-format", "stream-json", "--output-format", "stream-json",
-                    "--verbose", "--include-partial-messages", "--permission-prompt-tool", "stdio"]
+                    "--verbose", "--include-partial-messages", "--permission-prompt-tool", "stdio",
+                    "--append-system-prompt", instructions]
                 + (session.map { ["--resume", $0] } ?? [])
         }
     }
@@ -38,6 +43,7 @@ struct AgentProtocol {
     }
 
     mutating func start(_ text: String) -> AgentJSON {
+        messageID = nil
         prompt = text
         streamed = false
         if ready || provider == .claude { return turn() }
@@ -56,10 +62,23 @@ struct AgentProtocol {
             content[0]["text_elements"] = [AgentJSON]()
             return rpc("turn/start", ["threadId": session ?? "", "input": content], id: nextID)
         case .gemini:
+            // ACP fallback. Supply context on the first turn after session/new or session/load.
+            if firstTurn {
+                firstTurn = false
+                content.insert(["type": "text", "text": instructions + "\n\n## User request\n\n"], at: 0)
+            }
             return rpc("session/prompt", ["sessionId": session ?? "", "prompt": content], id: nextID)
         case .claude:
             return ["type": "user", "message": ["role": "user", "content": prompt]]
         }
+    }
+
+    private mutating func textDelta(_ text: String, id: String?, emit: (AgentEvent) -> Void) {
+        if let id, id != messageID {
+            messageID = id
+            emit(.messageBoundary)
+        }
+        emit(.delta(text))
     }
 
     mutating func receive(_ json: AgentJSON, send: (AgentJSON) -> Void, emit: (AgentEvent) -> Void) throws {
@@ -91,9 +110,15 @@ struct AgentProtocol {
             guard ready else { return } // Ignore ACP replay during session/load.
             switch method {
             case "item/agentMessage/delta":
-                if let text = params["delta"] as? String { emit(.delta(text)) }
+                if let text = params["delta"] as? String {
+                    textDelta(text, id: params["itemId"] as? String, emit: emit)
+                }
             case "item/started":
                 if let item = params["item"] as? AgentJSON, let type = item["type"] as? String {
+                    if type == "agentMessage" {
+                        messageID = item["id"] as? String
+                        emit(.messageBoundary)
+                    }
                     emit(.activity(item["command"] as? String ?? type))
                 }
             case "turn/completed":
@@ -105,10 +130,15 @@ struct AgentProtocol {
                 emit(.complete)
             case "session/update":
                 guard let update = params["update"] as? AgentJSON else { return }
-                if update["sessionUpdate"] as? String == "agent_message_chunk",
-                   let content = update["content"] as? AgentJSON, let text = content["text"] as? String {
-                    emit(.delta(text))
-                } else if let title = update["title"] as? String { emit(.activity(title)) }
+                let kind = update["sessionUpdate"] as? String
+                if kind == "agent_message_chunk" {
+                    if let content = update["content"] as? AgentJSON, let text = content["text"] as? String {
+                        textDelta(text, id: update["messageId"] as? String, emit: emit)
+                    }
+                } else {
+                    if kind == "agent_thought_chunk" || kind == "tool_call" { emit(.messageBoundary) }
+                    if let title = update["title"] as? String { emit(.activity(title)) }
+                }
             default: break
             }
             return
@@ -119,6 +149,7 @@ struct AgentProtocol {
             var options: AgentJSON = ["cwd": root.path]
             if provider == .codex {
                 send(rpc("initialized", [:]))
+                options["developerInstructions"] = instructions
                 options["approvalPolicy"] = "on-request"
                 options["sandbox"] = "workspace-write"
                 options["threadId"] = session
@@ -159,7 +190,14 @@ struct AgentProtocol {
             emit(.permission((request["tool_name"] as? String ?? "Claude") + " " + target))
         case "stream_event":
             guard let event = json["event"] as? AgentJSON else { return }
-            if event["type"] as? String == "message_start" { streamed = false }
+            if event["type"] as? String == "message_start" {
+                streamed = false
+                emit(.messageBoundary)
+            }
+            if event["type"] as? String == "content_block_start",
+               let block = event["content_block"] as? AgentJSON, block["type"] as? String == "text" {
+                emit(.messageBoundary)
+            }
             if let delta = event["delta"] as? AgentJSON, let text = delta["text"] as? String {
                 streamed = true
                 emit(.delta(text))

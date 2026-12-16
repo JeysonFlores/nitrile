@@ -75,6 +75,7 @@ struct AgentPanel: View {
                 }
             }
             .onChange(of: chat.busy) { proxy.scrollTo("end", anchor: .bottom) }
+            .onChange(of: chat.messages.count) { proxy.scrollTo("end", anchor: .bottom) }
             .onChange(of: chat.messages.last?.text.utf8.count, initial: true) { proxy.scrollTo("end", anchor: .bottom) }
         }
     }

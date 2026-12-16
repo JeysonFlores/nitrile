@@ -28,6 +28,7 @@ struct AgentError: LocalizedError {
 
 enum AgentEvent {
     case session(String)
+    case messageBoundary
     case delta(String)
     case activity(String)
     case permission(String)

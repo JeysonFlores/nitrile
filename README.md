@@ -59,7 +59,35 @@ Run the highlighting, editing and undo checks in light and dark mode with
 
     swiftc Nitrile/Domain/Diagnostics.swift Nitrile/Features/Editor/*.swift Nitrile/Infrastructure/Completion/*.swift Tests/Editor/main.swift -o /tmp/nit-editor-test && /tmp/nit-editor-test
 
-The sidebar switcher shows formulas, project files, and Git history. Formulas are hidden while browsing a read-only commit. The file browser defaults to the saved document’s folder. Use the ellipsis menu to browse another folder or show hidden items. Choosing a folder opens that project in a document window with its own terminal. Compilation still resolves relative paths from the source document. Refresh reloads directory listings. Select a UTF-8 source file to edit it in the same window. Save or cancel if prompted before switching. The explorer stays rooted at the project folder. Selecting a PDF or supported image shows a Quick Look preview over the editor. Use the close button to return to the source. Right-click any entry to reveal it in Finder.
+The left rail shows project files, formulas, Git history and Agent. Formulas and Agent are hidden while browsing a read-only commit. The file browser defaults to the saved document’s folder. Use the ellipsis menu to browse another folder or show hidden items. Choosing a folder opens that project in a document window with its own terminal. Compilation still resolves relative paths from the source document. Refresh reloads directory listings. Select a UTF-8 source file to edit it in the same window. Save or cancel if prompted before switching. The explorer stays rooted at the project folder. Selecting a PDF or supported image shows a Quick Look preview over the editor. Use the close button to return to the source. Right-click any entry to reveal it in Finder.
+
+## Agent
+
+Install and sign in to your preferred CLI separately. Use a version supporting [Codex app-server](https://developers.openai.com/codex/app-server/), [Claude Code streaming JSON](https://code.claude.com/docs/en/cli-reference) or [Gemini ACP](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/acp-mode.md). The app searches its PATH and `~/.local/bin`, `~/.npm-global/bin`, `~/.bun/bin`, `/opt/homebrew/bin` and `/usr/local/bin`.
+
+Open a trusted project, save edits, click the sparkles and choose a CLI. The first message launches it in the project folder. The **+** button attaches an editor snapshot. The CLI handles authentication, model selection and billing. It can read files, send data to its provider, run commands and edit your project. Nitrile displays supported permission requests, but some actions can run without prompting under the CLI's policies. Stopping a turn does not roll back edits.
+
+Nitrile automatically applies the bundled [nitrile-chat skill](StaticData/skills/nitrile-chat/SKILL.md) when starting or resuming a CLI session. Just type your question. No slash command or global skill installation is required. Codex receives thread instructions and Claude Code receives an appended system prompt. Gemini receives the instructions in its first prompt after launch or resume, so they may appear in Gemini’s own history. Nitrile keeps them out of the displayed message and local chat cache. The skill guides the model. CLI permissions still govern what it can do.
+
+The extensionless `Nitrile` file gains an optional `agent` object. Links are created as providers return session IDs. Existing projects need no migration.
+
+```json
+{
+  "formulas": "",
+  "custom": {},
+  "agent": {
+    "codex": { "conversation_id": "example-codex-thread-id" },
+    "claude": { "conversation_id": "example-claude-session-id" },
+    "gemini": { "conversation_id": "example-gemini-session-id" }
+  }
+}
+```
+
+Only IDs go into the project. Completed messages may contain sensitive material and are cached locally in `~/Library/Application Support/Nitrile/Conversations/`. Reopening restores the most recently cached conversation. Sending resumes the selected CLI session without resending the transcript. A moved project or another machine may lack the display cache or CLI session. **Reload Chat** rereads the link. **New Chat** removes that provider’s project link and local display cache. The CLI may retain its own history.
+
+Run the offline subprocess tests with
+
+    swiftc Nitrile/Domain/Agent/*.swift Nitrile/Infrastructure/Agent/*.swift Nitrile/Features/Agent/ChatModel.swift Tests/Agent/main.swift -o /tmp/nit-agent-check && /tmp/nit-agent-check
 
 ## Git history
 

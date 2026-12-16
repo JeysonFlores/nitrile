@@ -3,12 +3,14 @@
  archiveVersion = 1;
  objectVersion = 77;
  objects = {
+ 00000000000000000000005C = {isa = PBXFileReference; lastKnownFileType = folder; path = skills; sourceTree = "<group>"; };
+ 00000000000000000000005D = {isa = PBXBuildFile; fileRef = 00000000000000000000005C; };
  00000000000000000000005A = {isa = PBXFileReference; lastKnownFileType = text.xml; name = Nr.svg; path = Nitrile/AppIcon.icon/Assets/Nr.svg; sourceTree = SOURCE_ROOT; };
  00000000000000000000005B = {isa = PBXBuildFile; fileRef = 00000000000000000000005A; };
  000000000000000000000055 = {isa = PBXShellScriptBuildPhase; files = (); name = "Compile snippet catalog"; inputPaths = ("$(SRCROOT)/Scripts/generate-snippets.py","$(SRCROOT)/StaticData/snippets.json",); outputPaths = ("$(DERIVED_FILE_DIR)/GeneratedSnippets.swift",); shellPath = /bin/bash; shellScript = "/usr/bin/python3 \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_OUTPUT_FILE_0\""; };
  000000000000000000000056 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneratedSnippets.swift; sourceTree = DERIVED_FILE_DIR; };
  000000000000000000000057 = {isa = PBXBuildFile; fileRef = 000000000000000000000056; };
- 000000000000000000000059 = {isa = PBXGroup; children = (000000000000000000000058,); path = StaticData; sourceTree = "<group>"; };
+ 000000000000000000000059 = {isa = PBXGroup; children = (000000000000000000000058,00000000000000000000005C,); path = StaticData; sourceTree = "<group>"; };
  000000000000000000000058 = {isa = PBXFileReference; lastKnownFileType = text.json; path = snippets.json; sourceTree = "<group>"; };
  000000000000000000000053 = {isa = PBXShellScriptBuildPhase; alwaysOutOfDate = 1; files = (); name = "Prepare optional autocomplete"; shellPath = /bin/bash; shellScript = "bash \"$SRCROOT/Scripts/autocomplete.sh\""; };
  000000000000000000000054 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Autocomplete.xcconfig; sourceTree = "<group>"; };
@@ -20,7 +22,7 @@
  000000000000000000000045 = {isa = PBXNativeTarget; buildConfigurationList = 000000000000000000000049; name = Nitrile; productName = Nitrile; productReference = 000000000000000000000048; productType = "com.apple.product-type.application"; fileSystemSynchronizedGroups = (000000000000000000000047,); buildPhases = (000000000000000000000055,000000000000000000000053,00000000000000000000004A,00000000000000000000004B,00000000000000000000004C,); packageProductDependencies = (00000000000000000000004D,); };
  00000000000000000000004A = {isa = PBXSourcesBuildPhase; files = (000000000000000000000057,); };
  00000000000000000000004B = {isa = PBXFrameworksBuildPhase; files = (00000000000000000000004E,); };
- 00000000000000000000004C = {isa = PBXResourcesBuildPhase; files = (00000000000000000000005B,); };
+ 00000000000000000000004C = {isa = PBXResourcesBuildPhase; files = (00000000000000000000005B,00000000000000000000005D,); };
  00000000000000000000004E = {isa = PBXBuildFile; productRef = 00000000000000000000004D; };
  00000000000000000000004D = {isa = XCSwiftPackageProductDependency; package = 000000000000000000000046; productName = SwiftTerm; };
  000000000000000000000046 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/migueldeicaza/SwiftTerm.git"; requirement = { kind = revision; revision = dd2fb8ac5b861e7bf617c872895e338f38165648; }; };

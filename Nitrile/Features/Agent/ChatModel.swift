@@ -7,7 +7,11 @@ final class ChatModel {
     private let store: ConversationStore
     private var process: AgentProcess?
     private var listener: Task<Void, Never>?
+    private let inactivityTimeout: Duration
+    @ObservationIgnored private var watchdog: Task<Void, Never>?
+    @ObservationIgnored private var lastProgress = ContinuousClock.now
     private var generation = UUID()
+    private var startsMessage = true
     private var sentAttachment: String?
     private var root: URL?
     private(set) var provider = AgentProvider.codex
@@ -22,10 +26,11 @@ final class ChatModel {
     var draft = ""
     var attachment: String?
 
-    init(store: ConversationStore = .shared,
+    init(store: ConversationStore = .shared, inactivityTimeout: Duration = .seconds(120),
          launch: @escaping @MainActor (AgentProvider, URL, String?) throws -> AgentProcess = {
              try AgentProcess(provider: $0, root: $1, session: $2)
          }) {
+        self.inactivityTimeout = inactivityTimeout
         self.store = store
         self.launch = launch
     }
@@ -122,7 +127,9 @@ final class ChatModel {
                     }
                 }
             }
+            startsMessage = true
             busy = true
+            watchProgress()
             activity = String(localized: "Working…")
             messages.append(ChatMessage(assistant: false, text: text, attached: attachment != nil))
             sentAttachment = attachment
@@ -132,8 +139,30 @@ final class ChatModel {
         } catch { failure = error.localizedDescription }
     }
 
+    // A silent CLI must not leave the composer locked. Sleep once per idle
+    // interval instead of creating a new task for every streamed token.
+    private func watchProgress() {
+        watchdog?.cancel()
+        lastProgress = .now
+        watchdog = Task { [weak self, inactivityTimeout, lastProgress] in
+            var deadline = lastProgress + inactivityTimeout
+            while !Task.isCancelled {
+                do { try await Task.sleep(until: deadline, clock: .continuous) }
+                catch { return }
+                guard !Task.isCancelled, let self, busy, permission == nil else { return }
+                deadline = self.lastProgress + inactivityTimeout
+                if deadline <= .now {
+                    stop()
+                    failure = String(localized: "No response from \(provider.title). Check the CLI and its sign-in, then retry.")
+                    return
+                }
+            }
+        }
+    }
+
     private func receive(_ event: AgentEvent, root: URL) async throws {
         guard busy else { return }
+        lastProgress = .now
         let token = generation
         switch event {
         case .session(let id):
@@ -143,11 +172,21 @@ final class ChatModel {
                 guard token == generation else { return }
                 session = id
             }
+        case .messageBoundary:
+            startsMessage = true
         case .delta(let text):
-            if messages.last?.assistant != true { messages.append(ChatMessage(assistant: true, text: "")) }
-            messages[messages.count - 1].text += text
+            guard !text.isEmpty else { return }
+            // Wait for visible text so tool and reasoning events never create empty bubbles.
+            if startsMessage {
+                messages.append(ChatMessage(assistant: true, text: text))
+                startsMessage = false
+            } else {
+                messages[messages.count - 1].text += text
+            }
         case .activity(let label): activity = label
-        case .permission(let detail): permission = detail
+        case .permission(let detail):
+            watchdog?.cancel()
+            permission = detail
         case .complete:
             if let session {
                 do { try await store.save(root, provider: provider, id: session, messages: messages) }
@@ -158,6 +197,7 @@ final class ChatModel {
             }
             guard token == generation else { return }
             sentAttachment = nil
+            watchdog?.cancel()
             busy = false
             permission = nil
             revision += 1
@@ -165,11 +205,14 @@ final class ChatModel {
     }
 
     func answer(_ allow: Bool) {
+        guard permission != nil else { return }
+        watchProgress()
         process?.answer(allow)
         permission = nil
     }
 
     func stop() {
+        watchdog?.cancel()
         generation = UUID()
         listener?.cancel()
         listener = nil
@@ -177,7 +220,7 @@ final class ChatModel {
         process = nil
         permission = nil
         if busy {
-            if messages.last?.assistant == true { messages.removeLast() }
+            while messages.last?.assistant == true { messages.removeLast() }
             if let last = messages.last, !last.assistant {
                 attachment = sentAttachment
                 sentAttachment = nil

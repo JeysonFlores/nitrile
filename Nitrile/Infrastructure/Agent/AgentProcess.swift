@@ -10,8 +10,10 @@ final class AgentProcess {
     var events: AsyncThrowingStream<AgentEvent, Error> { pipe.stream }
     private var reader: Task<Void, Never>?
 
-    init(provider: AgentProvider, root: URL, session: String?, executableURL: URL? = nil) throws {
-        wire = AgentProtocol(provider: provider, root: root, session: session)
+    init(provider: AgentProvider, root: URL, session: String?, executableURL: URL? = nil,
+         skills: SkillLoader = .bundled) throws {
+        wire = try AgentProtocol(provider: provider, root: root, session: session,
+                                 instructions: skills.instructions(for: "nitrile-chat"))
         var env = ProcessInfo.processInfo.environment
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let path = ["\(home)/.local/bin", "\(home)/.npm-global/bin", "\(home)/.bun/bin",
@@ -39,27 +41,48 @@ final class AgentProcess {
         _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         try process.run()
 
+        let stdout = AgentPipe(output.fileHandleForReading)
+        let stderr = AgentPipe(errors.fileHandleForReading)
         let diagnostics = Task.detached { () -> String in
             var tail = Data()
-            while let data = try? errors.fileHandleForReading.read(upToCount: 4096), !data.isEmpty {
+            for await data in stderr.chunks {
                 tail.append(data)
                 tail = tail.suffix(1024)
             }
             return String(decoding: tail, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         }
         reader = Task { [weak self, continuation = pipe.continuation] in
+            defer {
+                stdout.close()
+                stderr.close()
+                diagnostics.cancel()
+            }
             do {
-                for try await line in output.fileHandleForReading.bytes.lines {
+                // A pipe read may contain multiple frames or only part of a UTF-8 character.
+                var pending = Data()
+                for await chunk in stdout.chunks {
                     guard let self, !Task.isCancelled else { return }
-                    // Some launchers print a banner before the first protocol frame.
-                    guard line.trimmingCharacters(in: .whitespaces).hasPrefix("{"),
-                          let object = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? AgentJSON else { continue }
-                    try self.wire.receive(object, send: { self.write($0) }, emit: { continuation.yield($0) })
+                    var start = chunk.startIndex
+                    for end in chunk.indices where chunk[end] == 10 {
+                        pending.append(chunk[start..<end])
+                        try self.receive(pending)
+                        pending.removeAll(keepingCapacity: true)
+                        start = end + 1
+                    }
+                    pending.append(chunk[start...])
                 }
+                if !pending.isEmpty { try self?.receive(pending) }
                 let reason = await diagnostics.value
                 throw AgentError(reason.isEmpty ? String(localized: "CLI exited. Check installation and sign-in.") : reason)
             } catch { continuation.finish(throwing: error) }
         }
+    }
+
+    private func receive(_ line: Data) throws {
+        // Some launchers print a banner before the first protocol frame.
+        guard line.first(where: { $0 > 32 }) == 123,
+              let object = try JSONSerialization.jsonObject(with: line) as? AgentJSON else { return }
+        try wire.receive(object, send: { self.write($0) }, emit: { self.pipe.continuation.yield($0) })
     }
 
     func send(_ prompt: String) { write(wire.start(prompt)) }
@@ -89,4 +112,34 @@ final class AgentProcess {
         reader?.cancel()
         if process.isRunning { process.terminate() }
     }
+}
+
+// FileHandle.bytes can serialize unrelated blocking reads, including TexLab's idle
+// pipe. Dispatch only when this descriptor has data or reaches EOF.
+private final class AgentPipe: @unchecked Sendable {
+    private let source: DispatchSourceRead
+    let chunks: AsyncStream<Data>
+
+    init(_ handle: FileHandle) {
+        let (stream, continuation) = AsyncStream<Data>.makeStream()
+        chunks = stream
+        source = DispatchSource.makeReadSource(fileDescriptor: handle.fileDescriptor,
+                                               queue: DispatchQueue(label: "Nitrile.agent.read"))
+        source.setEventHandler { [weak self] in
+            let data = handle.availableData
+            if data.isEmpty {
+                self?.close()
+            } else {
+                continuation.yield(data)
+            }
+        }
+        source.setCancelHandler {
+            try? handle.close()
+            continuation.finish()
+        }
+        source.activate()
+    }
+
+    func close() { source.cancel() }
+    deinit { close() }
 }

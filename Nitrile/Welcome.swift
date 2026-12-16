@@ -36,6 +36,20 @@ struct ProjectRequest: Identifiable {
     }
 }
 
+@MainActor
+func openProject(_ root: URL, openDocument: OpenDocumentAction, newDocument: NewDocumentAction) async throws {
+    let source = try await Task.detached {
+        _ = try ProjectConfig.read(root)
+        return try ProjectConfig.source(in: root)
+    }.value
+    if let source {
+        try await openDocument(at: source)
+    } else {
+        newDocument(Manuscript(project: root))
+    }
+    ProjectHistory.record(root)
+}
+
 struct ProjectLauncher: ViewModifier {
     @Binding var request: ProjectRequest?
     var didOpen: () -> Void = {}
@@ -67,16 +81,7 @@ struct ProjectLauncher: ViewModifier {
     private func launch(_ root: URL) {
         Task { @MainActor in
             do {
-                let source = try await Task.detached {
-                    _ = try ProjectConfig.read(root)
-                    return try ProjectConfig.source(in: root)
-                }.value
-                if let source {
-                    try await openDocument(at: source)
-                } else {
-                    newDocument(Manuscript(project: root))
-                }
-                ProjectHistory.record(root)
+                try await openProject(root, openDocument: openDocument, newDocument: newDocument)
                 didOpen()
             } catch {
                 NSAlert(error: error).runModal()
@@ -139,8 +144,6 @@ struct Welcome: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var recent: [URL] = []
     @State private var checking = true
-    @State private var choseProject = false
-    private static var checkedLaunch = false
 
     var body: some View {
         VStack(spacing: 16) {
@@ -185,22 +188,15 @@ struct Welcome: View {
         .modifier(ProjectLauncher(request: $request) { dismissWindow(id: "welcome") })
         .task {
             checking = true
-            let restore = Self.checkedLaunch ? nil : ProjectHistory.last
-            let roots = ProjectHistory.recent
-            let missing = await ProjectHistory.missingFolders(in: roots + [restore].compactMap { $0 })
+            let missing = await ProjectHistory.missingFolders(in: ProjectHistory.recent)
             guard !Task.isCancelled else { return }
             ProjectHistory.forget(missing)
             recent = ProjectHistory.recent
             checking = false
-            Self.checkedLaunch = true
-            if let restore, !choseProject, restore == ProjectHistory.last {
-                request = ProjectRequest(root: restore, new: false)
-            }
         }
     }
 
     private func choose(new: Bool) {
-        choseProject = true
         request = .choose(new: new)
     }
 }

@@ -58,16 +58,87 @@ struct Manuscript: FileDocument {
     }
 }
 
+@MainActor
+final class LaunchDelegate: NSObject, NSApplicationDelegate {
+    struct Actions {
+        let welcome: OpenWindowAction
+        let open: OpenDocumentAction
+        let create: NewDocumentAction
+    }
+    var actions: Actions?
+    private var restoring = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Task { await start() }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if flag || sender.windows.contains(where: \.isMiniaturized) || !NSDocumentController.shared.documents.isEmpty {
+            actions?.welcome(id: "welcome")
+        } else {
+            // A Dock reopen can arrive while the last window is closing.
+            Task { await start() }
+        }
+        return false
+    }
+
+    private func start() async {
+        guard let actions, !restoring else { return }
+        restoring = true
+        defer { restoring = false }
+        if let identifier = Bundle.main.bundleIdentifier,
+           NSRunningApplication.runningApplications(withBundleIdentifier: identifier).contains(where: {
+               $0.processIdentifier != ProcessInfo.processInfo.processIdentifier && !$0.isTerminated
+           }) {
+            actions.welcome(id: "welcome")
+            return
+        }
+
+        let active = ActiveProjects()
+        var opened = false
+        for root in await active.existingRoots() {
+            do {
+                try await openProject(root, openDocument: actions.open, newDocument: actions.create)
+                opened = true
+            } catch {
+                if !FileManager.default.fileExists(atPath: root.appendingPathComponent("Nitrile").path) {
+                    active.remove(root)
+                } else {
+                    NSAlert(error: error).runModal()
+                }
+            }
+        }
+        if !opened && NSDocumentController.shared.documents.isEmpty {
+            actions.welcome(id: "welcome")
+        }
+    }
+}
+
 @main
 struct NitrileApp: App {
+    @NSApplicationDelegateAdaptor(LaunchDelegate.self) private var delegate
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openDocument) private var openDocument
+    @Environment(\.newDocument) private var newDocument
+
     var body: some Scene {
+        // Both scenes start suppressed, so provide their actions before the launch callback.
+        delegate.actions = .init(welcome: openWindow, open: openDocument, create: newDocument)
+        return scenes
+    }
+
+    @SceneBuilder private var scenes: some Scene {
         Window("Welcome to Nitrile", id: "welcome") {
             Welcome()
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
-        .defaultLaunchBehavior(.presented)
+        .defaultLaunchBehavior(.suppressed)
         .commands { ProjectCommands() }
 
         DocumentGroup(newDocument: Manuscript()) { file in
@@ -120,7 +191,6 @@ private final class ProjectCloser: NSObject {
     @objc private func decided(_ document: NSDocument, shouldClose: Bool, contextInfo: UnsafeMutableRawPointer?) {
         defer { completion = nil }
         guard shouldClose else { return }
-        ProjectHistory.last = nil
         document.close()
         completion?()
     }
@@ -436,7 +506,11 @@ struct Workspace: View {
 
     private func closeProject() {
         guard let native = selection.view?.window?.windowController?.document as? NSDocument else { return }
-        closer.close(native) { openWindow(id: "welcome") }
+        let root = projectDirectory
+        closer.close(native) {
+            if let root { ActiveProjects().remove(root) }
+            openWindow(id: "welcome")
+        }
     }
 
     func compile() {

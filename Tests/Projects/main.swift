@@ -5,6 +5,23 @@ let manager = FileManager.default
 let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
 defer { try? manager.removeItem(at: root) }
 
+let suite = "dev.nitrile.active-tests." + UUID().uuidString
+let preferences = UserDefaults(suiteName: suite)!
+defer { preferences.removePersistentDomain(forName: suite) }
+preferences.set(root, forKey: "projects.last")
+let active = ActiveProjects(defaults: preferences)
+precondition(active.roots.count == 1 && preferences.object(forKey: "projects.last") == nil)
+active.insert(root)
+active.insert(root.appendingPathComponent("chapters/..", isDirectory: true))
+let second = root.appendingPathComponent("Second", isDirectory: true)
+active.insert(second)
+precondition(ActiveProjects(defaults: preferences).roots.count == 2)
+active.remove(root)
+precondition(active.roots.map(\.lastPathComponent) == ["Second"])
+active.remove(second)
+precondition(ActiveProjects(defaults: preferences).roots.isEmpty)
+print("Active project migration, persistence, deduplication and close passed")
+
 let items = ProjectConfig.all
 for item in items {
     let hash = SHA256.hash(data: Data(item.symbol.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -30,6 +47,18 @@ let loaded = try ProjectConfig.read(root)
 precondition(loaded.groups.count == 1 && loaded.groups[0].items.count == 2)
 precondition(loaded.formulas.split(separator: "*").count == 2)
 let source = try ProjectConfig.source(in: root)!
+active.insert(root)
+active.insert(second) // This folder is missing.
+active.insert(source) // A regular file cannot be a project folder.
+let available = await active.existingRoots()
+precondition(available.count == 1 && available.first?.lastPathComponent == root.lastPathComponent)
+precondition(ActiveProjects(defaults: preferences).roots == available)
+active.remove(root)
+active.insert(second)
+let noFolders = await active.existingRoots()
+precondition(noFolders.isEmpty && active.roots.isEmpty)
+print("Startup skips missing directories and regular files, preserving existing folders")
+
 let latex = try String(contentsOf: source, encoding: .utf8)
 precondition(!latex.contains("geometry"))
 let margins = items.first { $0.symbol == "◈" }!

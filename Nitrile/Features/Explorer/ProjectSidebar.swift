@@ -1,4 +1,3 @@
-import UniformTypeIdentifiers
 import SwiftUI
 
 private struct NameSession {
@@ -189,26 +188,8 @@ struct ProjectSidebar: View {
         Task { @MainActor in
             defer { changingFiles = false }
             do {
-                let documents = NSDocumentController.shared.documents.compactMap { document -> (NSDocument, URL)? in
-                    guard let url = document.fileURL, ExplorerFiles.contains(source, url) else { return nil }
-                    return (document, url)
-                }
-                try await Task.detached(priority: .userInitiated) {
-                    try ExplorerFiles.change(source, to: destination, copy: copy)
-                }.value
+                try await DocumentFileOperations.change(source, to: destination, copy: copy)
                 if !copy {
-                    ExplorerClipboard.shared.finishMove(source)
-                    for (document, url) in documents where document.fileURL == url {
-                        let newURL = ExplorerFiles.relocated(url, from: source, to: destination)
-                        document.fileType = newURL.map(Manuscript.contentType(for:))?.identifier ?? UTType.utf8PlainText.identifier
-                        document.fileURL = newURL
-                        if let newURL {
-                            document.fileModificationDate = try? newURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-                        } else {
-                            // Keep the editor buffer available to Save As after moving its file to Trash.
-                            document.updateChangeCount(.changeDone)
-                        }
-                    }
                     if let asset { self.asset = ExplorerFiles.relocated(asset, from: source, to: destination) }
                     expanded = Set(expanded.compactMap { ExplorerFiles.relocated($0, from: source, to: destination) })
                 }
@@ -223,26 +204,6 @@ struct ProjectSidebar: View {
 
 private func reveal(_ url: URL) {
     NSWorkspace.shared.activateFileViewerSelecting([url])
-}
-
-struct ProjectEntry: Identifiable {
-    let url: URL
-    let directory: Bool
-    var id: URL { url }
-
-    static func list(_ directory: URL, showHidden: Bool) throws -> [ProjectEntry] {
-        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey]
-        let urls = try FileManager.default.contentsOfDirectory(
-            at: directory, includingPropertiesForKeys: Array(keys),
-            options: showHidden ? [] : [.skipsHiddenFiles])
-        return urls.map { url in
-            let info = try? url.resourceValues(forKeys: keys)
-            return ProjectEntry(url: url, directory: info?.isDirectory == true && info?.isSymbolicLink != true)
-        }.sorted {
-            if $0.directory != $1.directory { return $0.directory }
-            return $0.url.lastPathComponent.localizedStandardCompare($1.url.lastPathComponent) == .orderedAscending
-        }
-    }
 }
 
 private struct FolderRows: View {
@@ -434,46 +395,6 @@ private struct NameField: NSViewRepresentable {
 
         func controlTextDidEndEditing(_ notification: Notification) {
             parent.cancel()
-        }
-    }
-}
-
-// Leave primary clicks to the SwiftUI row, including its keyboard and accessibility actions.
-private struct ExplorerSecondaryClick: NSViewRepresentable {
-    let directory: Bool
-    let expanded: Bool
-    let run: (ExplorerMenu.Action) -> Void
-
-    func makeNSView(context: Context) -> MenuView { MenuView() }
-    func updateNSView(_ view: MenuView, context: Context) { view.actions = self }
-
-    final class MenuView: NSView {
-        var actions: ExplorerSecondaryClick?
-
-        override func hitTest(_ point: NSPoint) -> NSView? {
-            guard let event = NSApp.currentEvent,
-                  event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
-            else { return nil }
-            return super.hitTest(point)
-        }
-
-        override func menu(for event: NSEvent) -> NSMenu? {
-            guard let actions else { return nil }
-            let menu = NSMenu()
-            for action in ExplorerMenu.Action.options(directory: actions.directory) {
-                if !menu.items.isEmpty && [.cut, .createFolder, .copyPath, .rename, .reveal].contains(action) {
-                    menu.addItem(.separator())
-                }
-                let title = action.title(directory: actions.directory, expanded: actions.expanded)
-                let item = menu.addItem(withTitle: title, action: #selector(choose), keyEquivalent: "")
-                item.target = self
-                item.tag = action.rawValue
-            }
-            return menu
-        }
-
-        @objc private func choose(_ sender: NSMenuItem) {
-            if let action = ExplorerMenu.Action(rawValue: sender.tag) { actions?.run(action) }
         }
     }
 }

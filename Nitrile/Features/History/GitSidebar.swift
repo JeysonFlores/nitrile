@@ -1,32 +1,18 @@
 import SwiftUI
 
-struct GitFilter {
-    var branch: String?
-    var search = ""
-    var limit = 100
-}
-
 struct GitSidebar: View {
     let repository: GitRepository
     @Binding var filter: GitFilter
     let selected: GitCommit?
     let open: (GitCommit?) -> Void
-    @State private var overview: GitOverview?
-    @State private var commits: [GitCommit] = []
-    @State private var pending = true
-    @State private var failure: String?
-    @State private var refresh = UUID()
+    @State private var history = GitHistoryModel()
     @State private var diff: GitCommit?
 
-    private var branch: GitBranch? {
-        guard let overview else { return nil }
-        return overview.branches.first { $0.id == (filter.branch ?? overview.current) }
-            ?? overview.branches.first { $0.id == overview.current } ?? overview.branches.first
-    }
+    private var branch: GitBranch? { history.branch(for: filter) }
 
     var body: some View {
         VStack(spacing: 0) {
-            if let overview {
+            if let overview = history.overview {
                 header(overview)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
@@ -36,7 +22,7 @@ struct GitSidebar: View {
                                 Text("Changed files: \(overview.changes)").foregroundStyle(.secondary)
                             }
                         }
-                        ForEach(commits.prefix(filter.limit)) { commit in
+                        ForEach(history.commits.prefix(filter.limit)) { commit in
                             Button { open(commit) } label: {
                                 timeline(current: false, active: selected?.id == commit.id) {
                                     Text(commit.subject.isEmpty ? commit.shortID : commit.subject)
@@ -48,9 +34,9 @@ struct GitSidebar: View {
                             }
                             .help(commit.subject)
                         }
-                        if commits.count > filter.limit {
+                        if history.commits.count > filter.limit {
                             Button("Load more") { filter.limit += 100 }.padding(12)
-                        } else if commits.isEmpty && !pending && failure == nil {
+                        } else if history.commits.isEmpty && !history.pending && history.failure == nil {
                             Text("No versions found").foregroundStyle(.secondary).padding(12)
                         }
                     }.buttonStyle(.plain)
@@ -65,36 +51,15 @@ struct GitSidebar: View {
                     }
                     .buttonStyle(.plain).frame(maxWidth: .infinity, alignment: .leading).padding(12)
                 }
-            } else if !pending && failure == nil {
+            } else if !history.pending && history.failure == nil {
                 Text("This directory doesn’t have version control.")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
             }
-            if pending { ProgressView().controlSize(.small).padding() }
-            if let failure { Text(failure).foregroundStyle(.secondary).padding() }
+            if history.pending { ProgressView().controlSize(.small).padding() }
+            if let failure = history.failure { Text(failure).foregroundStyle(.secondary).padding() }
         }
-        .task(id: Request(refresh: refresh, branch: filter.branch, search: filter.search, limit: filter.limit)) {
-            let repo = repository, query = filter.search, limit = filter.limit
-            pending = true
-            failure = nil
-            do {
-                if overview == nil {
-                    let result = try await Task.detached { try repo.overview() }.value
-                    try Task.checkCancellation()
-                    overview = result
-                }
-                if let branch {
-                    if !query.isEmpty { try await Task.sleep(for: .milliseconds(200)) }
-                    let history = try await Task.detached {
-                        try repo.commits(branch, limit: limit + 1, search: query)
-                    }.value
-                    try Task.checkCancellation()
-                    commits = history
-                } else { commits = [] }
-            } catch {
-                guard !Task.isCancelled else { return }
-                failure = error.localizedDescription
-            }
-            pending = false
+        .task(id: Request(refresh: history.refresh, branch: filter.branch, search: filter.search, limit: filter.limit)) {
+            await history.load(from: repository, filter: filter)
         }
         .sheet(item: $diff) { commit in GitChanges(repository: repository, commit: commit) }
     }
@@ -112,9 +77,7 @@ struct GitSidebar: View {
                 Text("Version History").font(.headline)
                 Spacer()
                 Button("Refresh", systemImage: "arrow.clockwise") {
-                    overview = nil
-                    commits = []
-                    refresh = UUID()
+                    history.refreshHistory()
                 }.labelStyle(.iconOnly).buttonStyle(.borderless).help("Refresh history")
             }
             HStack(spacing: 7) {
@@ -125,7 +88,7 @@ struct GitSidebar: View {
                             guard option.id != branch?.id else { return }
                             filter.branch = option.id
                             filter.limit = 100
-                            commits = []
+                            history.clearCommits()
                         } label: {
                             if option.id == branch?.id { Label(option.name, systemImage: "checkmark") }
                             else { Text(verbatim: option.name) }

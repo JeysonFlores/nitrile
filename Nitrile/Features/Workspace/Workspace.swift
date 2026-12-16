@@ -1,200 +1,6 @@
 import SwiftUI
-import UniformTypeIdentifiers
 import PDFKit
-
-struct Manuscript: FileDocument {
-    static let latex = UTType(importedAs: "dev.nitrile.latex-source", conformingTo: .plainText)
-    static let readableContentTypes = [latex, .utf8PlainText]
-
-    // UTF-8 plain text has no preferred extension, so AppKit keeps the original filename.
-    static func contentType(for url: URL) -> UTType {
-        ["tex", "latex"].contains(url.pathExtension.lowercased()) ? latex : .utf8PlainText
-    }
-    var source = String(localized: #"""
-    \documentclass[11pt]{article}
-    \usepackage{amsmath,amssymb,graphicx}
-    \usepackage[margin=1in]{geometry}
-
-    \title{The Gaussian Integral}
-    \author{Analysis Notes}
-    \date{}
-
-    \begin{document}
-    \maketitle
-
-    \section{A classic result}
-    The area under the Gaussian curve is
-    \[
-        I = \int_{-\infty}^{\infty} e^{-x^2}\,dx
-          = \sqrt{\pi}.
-    \]
-
-    \section{Proof}
-    Squaring the integral and switching to polar
-    coordinates gives
-    \begin{align*}
-        I^2 &= \int_0^{2\pi}\int_0^\infty
-               e^{-r^2} r\,dr\,d\theta \\
-            &= 2\pi \cdot \frac{1}{2} = \pi.
-    \end{align*}
-    Since the integrand is positive, $I>0$.
-
-    \end{document}
-    """#, comment: "Sample LaTeX document. Translate the prose and keep the LaTeX commands intact.")
-    var project: URL?
-    init() {}
-    init(project: URL) {
-        self.project = project
-        source = ""
-    }
-    init(configuration: ReadConfiguration) throws {
-        guard let bytes = configuration.file.regularFileContents,
-              let string = String(data: bytes, encoding: .utf8)
-        else { throw CocoaError(.fileReadInapplicableStringEncoding) }
-        source = string
-    }
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: Data(source.utf8))
-    }
-}
-
-@MainActor
-final class LaunchDelegate: NSObject, NSApplicationDelegate {
-    struct Actions {
-        let welcome: OpenWindowAction
-        let open: OpenDocumentAction
-        let create: NewDocumentAction
-    }
-    var actions: Actions?
-    private var restoring = false
-
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        Task { await start() }
-    }
-
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
-    }
-
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if flag || sender.windows.contains(where: \.isMiniaturized) || !NSDocumentController.shared.documents.isEmpty {
-            actions?.welcome(id: "welcome")
-        } else {
-            // A Dock reopen can arrive while the last window is closing.
-            Task { await start() }
-        }
-        return false
-    }
-
-    private func start() async {
-        guard let actions, !restoring else { return }
-        restoring = true
-        defer { restoring = false }
-        if let identifier = Bundle.main.bundleIdentifier,
-           NSRunningApplication.runningApplications(withBundleIdentifier: identifier).contains(where: {
-               $0.processIdentifier != ProcessInfo.processInfo.processIdentifier && !$0.isTerminated
-           }) {
-            actions.welcome(id: "welcome")
-            return
-        }
-
-        let active = ActiveProjects()
-        var opened = false
-        for root in await active.existingRoots() {
-            do {
-                try await openProject(root, openDocument: actions.open, newDocument: actions.create)
-                opened = true
-            } catch {
-                if !FileManager.default.fileExists(atPath: root.appendingPathComponent("Nitrile").path) {
-                    active.remove(root)
-                } else {
-                    NSAlert(error: error).runModal()
-                }
-            }
-        }
-        if !opened && NSDocumentController.shared.documents.isEmpty {
-            actions.welcome(id: "welcome")
-        }
-    }
-}
-
-@main
-struct NitrileApp: App {
-    @NSApplicationDelegateAdaptor(LaunchDelegate.self) private var delegate
-    @Environment(\.openWindow) private var openWindow
-    @Environment(\.openDocument) private var openDocument
-    @Environment(\.newDocument) private var newDocument
-
-    var body: some Scene {
-        // Both scenes start suppressed, so provide their actions before the launch callback.
-        delegate.actions = .init(welcome: openWindow, open: openDocument, create: newDocument)
-        return scenes
-    }
-
-    @SceneBuilder private var scenes: some Scene {
-        Window("Welcome to Nitrile", id: "welcome") {
-            Welcome()
-        }
-        .windowStyle(.hiddenTitleBar)
-        .windowResizability(.contentSize)
-        .restorationBehavior(.disabled)
-        .defaultLaunchBehavior(.suppressed)
-        .commands { ProjectCommands() }
-
-        DocumentGroup(newDocument: Manuscript()) { file in
-            Workspace(document: file.$document, file: file.fileURL)
-        }.defaultSize(width: 1240, height: 820)
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
-
-        Settings {
-            TabView {
-                EditorSettings()
-                    .tabItem { Label("Editor", systemImage: "textformat.size") }
-            }
-            .frame(width: 440, height: 280)
-        }
-    }
-}
-
-private struct CloseProjectKey: FocusedValueKey {
-    typealias Value = () -> Void
-}
-
-extension FocusedValues {
-    var closeProject: (() -> Void)? {
-        get { self[CloseProjectKey.self] }
-        set { self[CloseProjectKey.self] = newValue }
-    }
-}
-
-struct ProjectCommands: Commands {
-    @Environment(\.openWindow) private var openWindow
-    @FocusedValue(\.closeProject) private var closeProject
-    var body: some Commands {
-        CommandGroup(after: .newItem) {
-            Button("Welcome to Nitrile") { openWindow(id: "welcome") }
-            Button("Close Project") { closeProject?() }.disabled(closeProject == nil)
-        }
-    }
-}
-
-@MainActor
-private final class ProjectCloser: NSObject {
-    var completion: (() -> Void)?
-
-    func close(_ document: NSDocument, completion: @escaping () -> Void) {
-        self.completion = completion
-        document.canClose(withDelegate: self, shouldClose: #selector(decided), contextInfo: nil)
-    }
-
-    @objc private func decided(_ document: NSDocument, shouldClose: Bool, contextInfo: UnsafeMutableRawPointer?) {
-        defer { completion = nil }
-        guard shouldClose else { return }
-        document.close()
-        completion?()
-    }
-}
+import UniformTypeIdentifiers
 
 struct Workspace: View {
     @State private var closer = ProjectCloser()
@@ -202,10 +8,7 @@ struct Workspace: View {
     let file: URL?
     @State private var selection = SourceSelection()
     @State private var pdf = PDFView()
-    @State private var running = false
-    @State private var status = BuildStatus.ready
-    @State private var rendered: String?
-    @State private var log = String(localized: "Press ⌘R to compile with pdfLaTeX.")
+    @State private var build = BuildModel()
     @State private var layout = WorkspaceLayout.load()
     @State private var session = UUID()
     @State private var started = false
@@ -221,10 +24,6 @@ struct Workspace: View {
     @State private var asset: URL?
     @State private var switching = false
     @State private var configObservation: NSKeyValueObservation?
-    @State private var generation = UUID()
-    @State private var buildIssues: [Problem] = []
-    @State private var liveIssues: [Problem] = []
-    private var issues: [Problem] { Problem.merge(build: buildIssues, live: liveIssues) }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -300,7 +99,7 @@ struct Workspace: View {
             }
             ToolbarItem {
                 Button(action: compile) {
-                    Label(running ? String(localized: "Compiling") : String(localized: "Compile"), systemImage: "play.fill")
+                    Label(build.running ? String(localized: "Compiling") : String(localized: "Compile"), systemImage: "play.fill")
                         .labelStyle(.titleAndIcon)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
@@ -308,7 +107,7 @@ struct Workspace: View {
                         .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .disabled(running || snapshot != nil)
+                .disabled(build.running || snapshot != nil)
                 .keyboardShortcut("r")
             }
             .sharedBackgroundVisibility(.hidden)
@@ -333,12 +132,10 @@ struct Workspace: View {
         .modifier(ProjectLauncher(request: $request))
         .focusedSceneValue(\.closeProject, closeProject)
         .onChange(of: document.source) {
-            buildIssues = []
-            liveIssues = []
+            build.clearIssues()
         }
         .onChange(of: file) {
-            buildIssues = []
-            liveIssues = []
+            build.clearIssues()
         }
         .onAppear {
             if !started {
@@ -367,13 +164,13 @@ struct Workspace: View {
                     Button("Back to source", systemImage: "xmark") { asset = nil }
                         .labelStyle(.iconOnly).help("Back to source")
                 } else {
-                    if running { ProgressView().controlSize(.small) }
-                    Text(running ? String(localized: "Compiling…") : status.title).foregroundStyle(.secondary)
+                    if build.running { ProgressView().controlSize(.small) }
+                    Text(build.running ? String(localized: "Compiling…") : build.status.title).foregroundStyle(.secondary)
                 }
             }.padding(.horizontal).frame(height: 42)
             Divider()
             SourceEditor(text: $document.source, selection: selection, file: file,
-                         issues: issues, live: { liveIssues = $0 })
+                         issues: build.issues, live: { build.liveIssues = $0 })
                 .disabled(switching || asset != nil)
                 .background(Color.panelBackground)
                 .overlay {
@@ -385,7 +182,7 @@ struct Workspace: View {
     var preview: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                let stale = rendered != nil && rendered != document.source
+                let stale = build.rendered != nil && build.rendered != document.source
                 ViewThatFits(in: .horizontal) {
                     HStack {
                         Label("Preview", systemImage: "doc.richtext").fontWeight(.thin)
@@ -403,20 +200,20 @@ struct Workspace: View {
                     Button("Zoom out", systemImage: "minus") { pdf.zoomOut(nil) }
                     Button("Fit", systemImage: "arrow.up.left.and.arrow.down.right") { pdf.autoScales = true }
                     Button("Zoom in", systemImage: "plus") { pdf.zoomIn(nil) }
-                }.labelsHidden().fixedSize().layoutPriority(1).disabled(rendered == nil)
+                }.labelsHidden().fixedSize().layoutPriority(1).disabled(build.rendered == nil)
                 Button(action: export) {
                     Image(systemName: "square.and.arrow.up")
                 }
                 .buttonStyle(.glass).fixedSize().layoutPriority(1)
-                .disabled(rendered == nil).accessibilityLabel("Export PDF").help("Export PDF")
+                .disabled(build.rendered == nil).accessibilityLabel("Export PDF").help("Export PDF")
             }
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 42, maxHeight: 42)
             Divider()
             Color.panelBackground.overlay {
-                Preview(view: pdf).opacity(rendered == nil ? 0 : 1)
-                if rendered == nil {
-                    ContentUnavailableView(running ? String(localized: "Rendering…") : String(localized: "Compile to preview"),
+                Preview(view: pdf).opacity(build.rendered == nil ? 0 : 1)
+                if build.rendered == nil {
+                    ContentUnavailableView(build.running ? String(localized: "Rendering…") : String(localized: "Compile to preview"),
                                            systemImage: "doc.richtext")
                 }
             }
@@ -464,10 +261,10 @@ struct Workspace: View {
                     }
                 }
                 if layout.tab == .log {
-                    BuildLog(log: log, issues: buildIssues, navigate: navigate)
+                    BuildLog(log: build.log, issues: build.buildIssues, navigate: navigate)
                 } else if layout.tab == .problems {
-                    ProblemsPanel(issues: issues, failed: status == .failed && !buildIssues.isEmpty,
-                                  hasPreview: rendered != nil, navigate: navigate)
+                    ProblemsPanel(issues: build.issues, failed: build.status == .failed && !build.buildIssues.isEmpty,
+                                  hasPreview: build.rendered != nil, navigate: navigate)
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: layout.tab)
@@ -514,38 +311,9 @@ struct Workspace: View {
     }
 
     func compile() {
-        guard snapshot == nil, !running else { return }
-        running = true
-        let request = generation
-        let snapshot = document.source
-        let url = file
-        Task { @MainActor in
-            defer { if request == generation { running = false } }
-            do {
-                let result = try await Task.detached(priority: .userInitiated) {
-                    try Compiler.render(snapshot, file: url)
-                }.value
-                guard request == generation else { return }
-                log = result.log
-                buildIssues = snapshot == document.source ? result.problems : []
-                if let data = result.pdf, let output = PDFDocument(data: data), output.pageCount > 0 {
-                    let page = pdf.currentPage?.pageRef?.pageNumber ?? 1
-                    pdf.document = output
-                    if let target = output.page(at: min(page, output.pageCount) - 1) { pdf.go(to: target) }
-                    rendered = snapshot
-                    status = .compiled
-                    return
-                }
-            } catch {
-                guard request == generation else { return }
-                log = error.localizedDescription
-                buildIssues = []
-            }
-            if snapshot == document.source && buildIssues.isEmpty {
-                buildIssues = [Problem(file: url, message: String(log.suffix(300)))]
-            }
-            status = .failed
-            layout.tab = buildIssues.isEmpty ? .log : .problems
+        guard snapshot == nil else { return }
+        build.compile(file: file, source: { document.source }, display: pdf.displayPreview) {
+            layout.tab = build.buildIssues.isEmpty ? .log : .problems
             layout.console = true
         }
     }
@@ -601,34 +369,7 @@ extension Workspace {
         Task { @MainActor in
             defer { switching = false }
             do {
-                // Validate before asking to leave the current document.
-                try await Task.detached(priority: .userInitiated) {
-                    let data = try Data(contentsOf: url)
-                    guard !data.contains(0), String(data: data, encoding: .utf8) != nil else {
-                        throw CocoaError(.fileReadInapplicableStringEncoding)
-                    }
-                }.value
-                guard view.window != nil else { return }
-                view.unmarkText()
-                if native.isDocumentEdited {
-                    let prompt = NSAlert()
-                    prompt.messageText = String(localized: "Save changes to “\(native.displayName ?? String(localized: "Untitled"))” before switching?")
-                    prompt.addButton(withTitle: String(localized: "Save"))
-                    prompt.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
-                    guard prompt.runModal() == .alertFirstButtonReturn else { return }
-                    let destination: URL
-                    if let existing = native.fileURL {
-                        destination = existing
-                    } else {
-                        let panel = NSSavePanel()
-                        panel.allowedContentTypes = [Manuscript.latex]
-                        panel.nameFieldStringValue = String(localized: "Untitled") + ".tex"
-                        guard panel.runModal() == .OK, let chosen = panel.url else { return }
-                        destination = chosen
-                    }
-                    try await native.save(to: destination, ofType: type, for: .saveOperation)
-                    guard !native.isDocumentEdited, view.window != nil else { return }
-                }
+                guard try await DocumentSwitch.prepare(for: url, document: native, type: type, view: view) else { return }
 
                 // Reuse the window's document so native Save, autosave and the title follow the editor.
                 let root = projectDirectory
@@ -652,12 +393,8 @@ extension Workspace {
                 view.undoManager?.removeAllActions()
                 NSDocumentController.shared.noteNewRecentDocumentURL(url)
                 asset = nil
-                generation = UUID()
-                running = false
-                rendered = nil
+                build.reset()
                 pdf.document = nil
-                status = .ready
-                log = String(localized: "Press ⌘R to compile with pdfLaTeX.")
                 view.setSelectedRange(NSRange(location: 0, length: 0))
                 view.scrollToBeginningOfDocument(nil)
                 view.window?.makeFirstResponder(view)

@@ -1,88 +1,6 @@
 import SwiftUI
 
 @MainActor
-protocol EditorCompletionProvider: AnyObject {
-    func setFile(_ url: URL?)
-    func synchronize(_ text: String)
-    func reportIssues(_ receive: @escaping ([Problem]) -> Void)
-    func changed(_ view: NSTextView, manual: Bool)
-    func selectionChanged(_ view: NSTextView)
-    func handle(_ command: Selector, in view: NSTextView) -> Bool
-    func dismiss()
-    func stop()
-}
-
-#if NITRILE_AUTOCOMPLETE
-import TexCompletion
-extension CompletionController: EditorCompletionProvider {
-    func reportIssues(_ receive: @escaping ([Problem]) -> Void) {
-        diagnostics = { issues in
-            receive(issues.map {
-                Problem(line: $0.line, start: $0.start, end: $0.end, message: $0.message,
-                        warning: $0.warning, origin: "TexLab")
-            })
-        }
-    }
-}
-#endif
-
-@MainActor
-private func makeCompletionProvider() -> EditorCompletionProvider? {
-    #if NITRILE_AUTOCOMPLETE
-    return CompletionController()
-    #else
-    return nil
-    #endif
-}
-
-enum EditorFont {
-    static let key = "editor.fontSize"
-    static let familyKey = "editor.fontFamily"
-    static let defaultSize = 12
-
-    @MainActor
-    static func resolve(family: String, size: Int) -> NSFont {
-        if !family.isEmpty, let font = NSFontManager.shared.font(
-            withFamily: family, traits: [], weight: 5, size: CGFloat(size)
-        ) { return font }
-        return .monospacedSystemFont(ofSize: CGFloat(size), weight: .regular)
-    }
-
-    static let sizes = 8...48
-}
-
-struct EditorSettings: View {
-    @AppStorage(EditorFont.familyKey) private var family = ""
-    @AppStorage(EditorFont.key) private var size = EditorFont.defaultSize
-
-    var body: some View {
-        Form {
-            Picker("Font", selection: $family) {
-                Text("System Monospaced").tag("")
-                Divider()
-                ForEach(NSFontManager.shared.availableFontFamilies.sorted {
-                    $0.localizedStandardCompare($1) == .orderedAscending
-                }, id: \.self) { name in
-                    Text(name).tag(name)
-                }
-            }
-            .pickerStyle(.menu)
-            LabeledContent("Font size") {
-                Stepper("\(size) pt", value: $size, in: EditorFont.sizes)
-                    .monospacedDigit().fixedSize()
-            }
-            Text(verbatim: #"\section{A}"#)
-                .font(Font(EditorFont.resolve(family: family, size: size)))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-            Button("Reset to \(EditorFont.defaultSize) pt") { size = EditorFont.defaultSize }
-                .disabled(size == EditorFont.defaultSize)
-        }
-        .formStyle(.grouped)
-    }
-}
-
-@MainActor
 final class SourceSelection {
     weak var view: NSTextView?
 
@@ -223,40 +141,6 @@ struct SourceEditor: NSViewRepresentable {
             changed = nil
             text.wrappedValue = view.string
             completion?.changed(view, manual: false)
-        }
-    }
-}
-
-enum LatexHighlight {
-    // Consume escaped characters before identifying comments and math delimiters.
-    private static let tokens = try! NSRegularExpression(
-        pattern: #"(\\(?:begin|end)\{[^{}\r\n%]*\})|(\\(?:\[|\]|\(|\))|\$+|[_^&])|(\\(?:[a-zA-Z@]+\*?|.))|(%[^\r\n]*)|([{}\[\]])"#
-    )
-    private static let palette: [NSColor] = [
-        .systemIndigo, .systemPink, .systemBlue, .secondaryLabelColor, .systemPurple
-    ]
-
-    @MainActor
-    static func apply(to view: NSTextView, edit: NSRange? = nil) {
-        guard let layout = view.layoutManager else { return }
-        let source = view.string
-        let string = source as NSString
-        let range: NSRange
-        if let edit, NSMaxRange(edit) <= string.length {
-            range = string.lineRange(for: edit)
-        } else {
-            range = NSRange(location: 0, length: string.length)
-        }
-        guard range.length > 0 else { return }
-        // Temporary attributes never enter the .tex file or the undo stack.
-        layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)
-        tokens.enumerateMatches(in: source, range: range) { match, _, _ in
-            guard let match else { return }
-            for index in palette.indices where match.range(at: index + 1).location != NSNotFound {
-                layout.addTemporaryAttribute(.foregroundColor, value: palette[index],
-                                             forCharacterRange: match.range)
-                break
-            }
         }
     }
 }

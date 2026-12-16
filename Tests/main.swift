@@ -1,5 +1,5 @@
 import Foundation
-let sample = try String(contentsOfFile: "Nitrile/App.swift", encoding: .utf8)
+let sample = try String(contentsOfFile: "Nitrile/Infrastructure/Documents/Manuscript.swift", encoding: .utf8)
     .components(separatedBy: "#\"\"\"\n")[1].components(separatedBy: "\"\"\"#")[0]
 let result = try Compiler.render(sample, file: nil)
 precondition(result.pdf?.starts(with: Data("%PDF".utf8)) == true, result.log)

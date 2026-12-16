@@ -346,6 +346,7 @@ struct Workspace: View {
             Color.clear.overlay {
                 if let projectDirectory {
                     Shell(directory: projectDirectory)
+                        .padding(.horizontal, 16)
                         .id(projectDirectory).id(session)
                         .opacity(layout.tab == .terminal ? 1 : 0)
                         .allowsHitTesting(layout.tab == .terminal)

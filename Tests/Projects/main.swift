@@ -15,7 +15,15 @@ precondition(fraction.code == #"\frac{a}{b}"#)
 precondition(localizedName(fraction.names, languages: ["es-MX"]) == "Fracción")
 precondition(localizedName(fraction.names, languages: ["fr"]) == "Fraction")
 
-let selected = Set(items.filter { ["∑", "[ ]"].contains($0.symbol) }.map(\.id))
+let dirac = ["⟨ψ|": #"\bra{\psi}"#, "|ψ⟩": #"\ket{\psi}"#,
+             "⟨φ": #"\braket{\phi|\psi}"#, "|⟩⟨": #"\ket{\psi}\bra{\phi}"#]
+for (symbol, command) in dirac {
+    let item = items.first { $0.symbol == symbol }!
+    precondition(item.code == command)
+    precondition(ProjectConfig(selected: [item.id]).skeleton.contains(#"\usepackage{braket}"#))
+}
+
+let selected = Set(items.filter { ["Cₙ", "[ ]"].contains($0.symbol) }.map(\.id))
 let config = ProjectConfig(selected: selected)
 try config.create(at: root, new: true)
 let loaded = try ProjectConfig.read(root)
@@ -23,7 +31,9 @@ precondition(loaded.groups.count == 1 && loaded.groups[0].items.count == 2)
 precondition(loaded.formulas.split(separator: "*").count == 2)
 let source = try ProjectConfig.source(in: root)!
 let latex = try String(contentsOf: source, encoding: .utf8)
-precondition(latex.contains(#"\usepackage[margin=1in]{geometry}"#))
+precondition(!latex.contains("geometry"))
+let margins = items.first { $0.symbol == "◈" }!
+precondition(ProjectConfig(selected: [margins.id]).skeleton.contains(#"\usepackage[margin=1in]{geometry}"#))
 precondition(latex.components(separatedBy: #"\usepackage{amsmath}"#).count == 2)
 precondition(!latex.contains("graphicx"))
 precondition(ProjectConfig.root(containing: root.appendingPathComponent("sub/file.tex"))?.path == root.standardizedFileURL.path)
@@ -50,13 +60,43 @@ precondition(formula.code == #"\hello"# && formula.dependencies.isEmpty)
 precondition(localizedName(formula.names, languages: ["es"]) == "Ejemplo")
 print("Project creation, hashes, dependencies, filtering, localization and custom formulas passed")
 
-if CommandLine.arguments.contains("--render") {
+func render() throws {
     let process = Process()
     process.currentDirectoryURL = root
     process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    process.arguments = ["pdflatex", "-halt-on-error", "-interaction=batchmode", source.lastPathComponent]
+    process.arguments = ["pdflatex", "-no-shell-escape", "-halt-on-error", "-interaction=batchmode", source.lastPathComponent]
     try process.run()
     process.waitUntilExit()
     precondition(process.terminationStatus == 0 && manager.fileExists(atPath: root.appendingPathComponent("main.pdf").path))
+}
+
+if CommandLine.arguments.contains("--render") || CommandLine.arguments.contains("--snippets") {
+    try render()
     print("Generated main.tex rendered successfully")
+}
+
+if CommandLine.arguments.contains("--snippets") {
+    // Supply the external files referenced by the image, input and listing templates.
+    try manager.copyItem(at: root.appendingPathComponent("main.pdf"), to: root.appendingPathComponent("image.pdf"))
+    try manager.createDirectory(at: root.appendingPathComponent("sections"), withIntermediateDirectories: false)
+    try Data("Methods".utf8).write(to: root.appendingPathComponent("sections/methods.tex"))
+    try Data("print(1)".utf8).write(to: root.appendingPathComponent("source.py"))
+
+    let mathGroups: Set<String> = ["constants", "algebra", "calculus", "physics", "quantum-physics"]
+    var fragments: [String] = []
+    func check(_ body: String, selected: Set<String>) throws {
+        let template = ProjectConfig(selected: selected).skeleton
+        let document = template.replacingOccurrences(of: #"\null"#, with: "\\null\n" + body)
+        try Data(document.utf8).write(to: source)
+        try render()
+    }
+    for group in Builtins.groups {
+        for item in group.items {
+            let body = mathGroups.contains(group.id) ? "\\[\(item.code)\\]" : item.code
+            try check(body, selected: [item.id])
+            fragments.append(body)
+        }
+    }
+    try check(fragments.joined(separator: "\n\n"), selected: Set(items.map(\.id)))
+    print("Rendered \(items.count) snippets individually and together")
 }

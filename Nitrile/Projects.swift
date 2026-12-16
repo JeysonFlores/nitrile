@@ -139,6 +139,23 @@ enum ProjectHistory {
         set { UserDefaults.standard.set(newValue, forKey: "projects.last") }
     }
 
+    static func missingFolders(in roots: [URL]) async -> Set<String> {
+        await Task.detached(priority: .userInitiated) {
+            Set(roots.compactMap { root -> String? in
+                var directory: ObjCBool = false
+                let exists = FileManager.default.fileExists(atPath: root.path, isDirectory: &directory)
+                return exists && directory.boolValue ? nil : root.path
+            })
+        }.value
+    }
+
+    static func forget(_ paths: Set<String>) {
+        guard !paths.isEmpty else { return }
+        let remaining = recent.map(\.path).filter { !paths.contains($0) }
+        UserDefaults.standard.set(remaining, forKey: "projects.recent")
+        if let root = last, paths.contains(root.path) { last = nil }
+    }
+
     static func record(_ root: URL) {
         let root = root.standardizedFileURL
         last = root

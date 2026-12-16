@@ -102,7 +102,8 @@ struct BuildLog: View {
     var body: some View {
         ScrollView {
             Text(linkedText).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10)
+                .padding(.horizontal, 16)
         }
         .environment(\.openURL, OpenURLAction { url in
             guard url.scheme == "nitrile-log", let index = Int(url.lastPathComponent),

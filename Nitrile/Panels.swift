@@ -110,7 +110,7 @@ private struct SnippetSection<Content: View>: View {
         self.title = title
         self.query = query
         self.content = content()
-        _expanded = AppStorage(wrappedValue: id == "mathematics" || id == "custom", "snippets.expanded.\(id)")
+        _expanded = AppStorage(wrappedValue: id == "algebra" || id == "custom", "snippets.expanded.\(id)")
     }
 
     var body: some View {
@@ -133,11 +133,12 @@ private struct SnippetSection<Content: View>: View {
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: visible)
                         .accessibilityHidden(true)
                     Text(title).font(.subheadline.weight(.semibold))
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                 }
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 8)
-                .frame(height: 30)
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .frame(minHeight: 30)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

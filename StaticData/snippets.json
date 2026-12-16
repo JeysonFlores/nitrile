@@ -1,9 +1,34 @@
 {
   "structure": {
     "name": {
-      "en": "Structure"
+      "en": "Structure",
+      "es": "Estructura"
     },
     "items": {
+      "◫": {
+        "name": {
+          "en": "Title block"
+        },
+        "preview": "\\title … \\maketitle",
+        "latex": "\\title{Title}\n\\author{Author}\n\\date{\\today}\n\\maketitle",
+        "deps": []
+      },
+      "Ab": {
+        "name": {
+          "en": "Abstract"
+        },
+        "preview": "\\begin{abstract}",
+        "latex": "\\begin{abstract}\n  Summary.\n\\end{abstract}",
+        "deps": []
+      },
+      "☰": {
+        "name": {
+          "en": "Table of contents"
+        },
+        "preview": "\\tableofcontents",
+        "latex": "\\tableofcontents",
+        "deps": []
+      },
       "§": {
         "name": {
           "en": "Section"
@@ -20,13 +45,141 @@
         "latex": "\\subsection{Title}",
         "deps": []
       },
+      "¶¶": {
+        "name": {
+          "en": "Subsubsection"
+        },
+        "preview": "\\subsubsection{Title}",
+        "latex": "\\subsubsection{Title}",
+        "deps": []
+      },
+      "§*": {
+        "name": {
+          "en": "Unnumbered section"
+        },
+        "preview": "\\section*{Title}",
+        "latex": "\\section*{Title}",
+        "deps": []
+      },
+      "↳": {
+        "name": {
+          "en": "Run-in heading"
+        },
+        "preview": "\\paragraph{Title}",
+        "latex": "\\paragraph{Title}",
+        "deps": []
+      },
       "•": {
         "name": {
           "en": "Bullet list"
         },
         "preview": "\\begin{itemize}",
-        "latex": "\\begin{itemize}\n  \\item First item\n\\end{itemize}",
+        "latex": "\\begin{itemize}\n  \\item First item\n  \\item Second item\n\\end{itemize}",
         "deps": []
+      },
+      "№": {
+        "name": {
+          "en": "Numbered list"
+        },
+        "preview": "\\begin{enumerate}",
+        "latex": "\\begin{enumerate}\n  \\item First step\n  \\item Second step\n\\end{enumerate}",
+        "deps": []
+      },
+      "≔": {
+        "name": {
+          "en": "Definition list"
+        },
+        "preview": "\\begin{description}",
+        "latex": "\\begin{description}\n  \\item[Term] Definition.\n\\end{description}",
+        "deps": []
+      },
+      "❝": {
+        "name": {
+          "en": "Quotation"
+        },
+        "preview": "\\begin{quote}",
+        "latex": "\\begin{quote}\n  Quoted text.\n\\end{quote}",
+        "deps": []
+      },
+      "†": {
+        "name": {
+          "en": "Footnote"
+        },
+        "preview": "\\footnote{Note}",
+        "latex": "\\footnote{Note}",
+        "deps": []
+      },
+      "⚑": {
+        "name": {
+          "en": "Label"
+        },
+        "preview": "\\label{sec:example}",
+        "latex": "\\label{sec:example}",
+        "deps": []
+      },
+      "↗": {
+        "name": {
+          "en": "Cross-reference"
+        },
+        "preview": "\\ref{sec:example}",
+        "latex": "\\ref{sec:example}",
+        "deps": []
+      },
+      "❧": {
+        "name": {
+          "en": "Citation"
+        },
+        "preview": "\\cite{key}",
+        "latex": "\\cite{key}",
+        "deps": []
+      },
+      "$": {
+        "name": {
+          "en": "Inline math"
+        },
+        "preview": "\\(x\\)",
+        "latex": "\\(x\\)",
+        "deps": []
+      },
+      "[=]": {
+        "name": {
+          "en": "Display math"
+        },
+        "preview": "\\[ … \\]",
+        "latex": "\\[\n  x\n\\]",
+        "deps": []
+      },
+      "(1)": {
+        "name": {
+          "en": "Numbered equation"
+        },
+        "preview": "\\begin{equation}",
+        "latex": "\\begin{equation}\n  a = b\n\\end{equation}",
+        "deps": []
+      },
+      "≡": {
+        "name": {
+          "en": "Aligned equations"
+        },
+        "preview": "\\begin{align}",
+        "latex": "\\begin{align}\n  a &= b \\\\\n  c &= d\n\\end{align}",
+        "deps": [
+          {
+            "name": "amsmath"
+          }
+        ]
+      },
+      "∎": {
+        "name": {
+          "en": "Proof"
+        },
+        "preview": "\\begin{proof}",
+        "latex": "\\begin{proof}\n  Proof text.\n\\end{proof}",
+        "deps": [
+          {
+            "name": "amsthm"
+          }
+        ]
       },
       "▦": {
         "name": {
@@ -34,6 +187,14 @@
         },
         "preview": "\\begin{tabular}",
         "latex": "\\begin{tabular}{ll}\n  A & B \\\\\n  C & D\n\\end{tabular}",
+        "deps": []
+      },
+      "▤": {
+        "name": {
+          "en": "Table float"
+        },
+        "preview": "\\begin{table}[htbp]",
+        "latex": "\\begin{table}[htbp]\n  \\centering\n  \\caption{Caption}\n  \\label{tab:example}\n  % Table content\n\\end{table}",
         "deps": []
       },
       "▧": {
@@ -47,13 +208,224 @@
             "name": "graphicx"
           }
         ]
+      },
+      "◩": {
+        "name": {
+          "en": "Figure float"
+        },
+        "preview": "\\begin{figure}[htbp]",
+        "latex": "\\begin{figure}[htbp]\n  \\centering\n  % Figure content\n  \\caption{Caption}\n  \\label{fig:example}\n\\end{figure}",
+        "deps": []
+      },
+      "▣": {
+        "name": {
+          "en": "Minipage"
+        },
+        "preview": "\\begin{minipage}[t]{0.48\\linewidth}",
+        "latex": "\\begin{minipage}[t]{0.48\\linewidth}\n  Content\n\\end{minipage}",
+        "deps": []
+      },
+      "Ⅱ": {
+        "name": {
+          "en": "Column layout"
+        },
+        "preview": "\\begin{multicols}{2}",
+        "latex": "\\begin{multicols}{2}\n  Text\n\\end{multicols}",
+        "deps": [
+          {
+            "name": "multicol"
+          }
+        ]
+      },
+      "◈": {
+        "name": {
+          "en": "Document margins"
+        },
+        "preview": "\\newgeometry … \\restoregeometry",
+        "latex": "\\newgeometry{left=25mm,right=25mm,top=30mm,bottom=30mm}\nSupplementary material\n\\restoregeometry",
+        "deps": [
+          {
+            "name": "geometry",
+            "options": [
+              "margin=1in"
+            ]
+          }
+        ]
+      },
+      "↪": {
+        "name": {
+          "en": "Include source"
+        },
+        "preview": "\\input{sections/methods}",
+        "latex": "\\input{sections/methods}",
+        "deps": []
+      },
+      "⁂": {
+        "name": {
+          "en": "Appendix"
+        },
+        "preview": "\\appendix",
+        "latex": "\\appendix\n\\section{Title}",
+        "deps": []
+      },
+      "≣": {
+        "name": {
+          "en": "Bibliography"
+        },
+        "preview": "\\begin{thebibliography}{99}",
+        "latex": "\\begin{thebibliography}{99}\n  \\bibitem{key} Author, \\emph{Title}, Year.\n\\end{thebibliography}",
+        "deps": []
       }
     }
   },
-  "mathematics": {
+  "constants": {
     "name": {
-      "en": "Mathematics",
-      "es": "Matemáticas"
+      "en": "Mathematics - Constants",
+      "es": "Matemáticas - Constantes"
+    },
+    "items": {
+      "π": {
+        "name": {
+          "en": "Pi"
+        },
+        "preview": "\\pi",
+        "latex": "\\pi",
+        "deps": []
+      },
+      "ℯ": {
+        "name": {
+          "en": "Euler’s number"
+        },
+        "preview": "\\mathrm{e}",
+        "latex": "\\mathrm{e}",
+        "deps": []
+      },
+      "ⅈ": {
+        "name": {
+          "en": "Imaginary unit"
+        },
+        "preview": "\\mathrm{i}",
+        "latex": "\\mathrm{i}",
+        "deps": []
+      },
+      "φ": {
+        "name": {
+          "en": "Golden ratio"
+        },
+        "preview": "\\varphi",
+        "latex": "\\varphi",
+        "deps": []
+      },
+      "γ": {
+        "name": {
+          "en": "Euler–Mascheroni constant"
+        },
+        "preview": "\\gamma",
+        "latex": "\\gamma",
+        "deps": []
+      },
+      "c₀": {
+        "name": {
+          "en": "Speed of light"
+        },
+        "preview": "\\qty{299792458}{\\metre\\per\\second}",
+        "latex": "\\qty{299792458}{\\metre\\per\\second}",
+        "deps": [
+          {
+            "name": "siunitx"
+          }
+        ]
+      },
+      "G": {
+        "name": {
+          "en": "Gravitational constant"
+        },
+        "preview": "\\qty{6.67430e-11}{\\metre\\cubed\\per\\kilogram\\per\\second\\squared}",
+        "latex": "\\qty{6.67430e-11}{\\metre\\cubed\\per\\kilogram\\per\\second\\squared}",
+        "deps": [
+          {
+            "name": "siunitx"
+          }
+        ]
+      },
+      "h": {
+        "name": {
+          "en": "Planck constant"
+        },
+        "preview": "\\qty{6.62607015e-34}{\\joule\\second}",
+        "latex": "\\qty{6.62607015e-34}{\\joule\\second}",
+        "deps": [
+          {
+            "name": "siunitx"
+          }
+        ]
+      },
+      "ℏ": {
+        "name": {
+          "en": "Reduced Planck constant"
+        },
+        "preview": "\\hbar",
+        "latex": "\\hbar",
+        "deps": []
+      },
+      "e₀": {
+        "name": {
+          "en": "Elementary charge"
+        },
+        "preview": "\\qty{1.602176634e-19}{\\coulomb}",
+        "latex": "\\qty{1.602176634e-19}{\\coulomb}",
+        "deps": [
+          {
+            "name": "siunitx"
+          }
+        ]
+      },
+      "kᴮ": {
+        "name": {
+          "en": "Boltzmann constant"
+        },
+        "preview": "k_{\\mathrm B}",
+        "latex": "k_{\\mathrm B}",
+        "deps": []
+      },
+      "Nₐ": {
+        "name": {
+          "en": "Avogadro constant"
+        },
+        "preview": "N_{\\mathrm A}",
+        "latex": "N_{\\mathrm A}",
+        "deps": []
+      },
+      "ε₀": {
+        "name": {
+          "en": "Vacuum permittivity"
+        },
+        "preview": "\\varepsilon_0",
+        "latex": "\\varepsilon_0",
+        "deps": []
+      },
+      "μ₀": {
+        "name": {
+          "en": "Vacuum permeability"
+        },
+        "preview": "\\mu_0",
+        "latex": "\\mu_0",
+        "deps": []
+      },
+      "α": {
+        "name": {
+          "en": "Fine-structure constant"
+        },
+        "preview": "\\alpha",
+        "latex": "\\alpha",
+        "deps": []
+      }
+    }
+  },
+  "algebra": {
+    "name": {
+      "en": "Mathematics - Algebra",
+      "es": "Matemáticas - Álgebra"
     },
     "items": {
       "½": {
@@ -74,82 +446,681 @@
         "latex": "\\sqrt{a}",
         "deps": []
       },
+      "ⁿ√": {
+        "name": {
+          "en": "Nth root"
+        },
+        "preview": "\\sqrt[n]{x}",
+        "latex": "\\sqrt[n]{x}",
+        "deps": []
+      },
+      "xⁿ": {
+        "name": {
+          "en": "Power"
+        },
+        "preview": "x^{n}",
+        "latex": "x^{n}",
+        "deps": []
+      },
+      "xᵢ": {
+        "name": {
+          "en": "Subscript"
+        },
+        "preview": "x_{i}",
+        "latex": "x_{i}",
+        "deps": []
+      },
+      "eˣ": {
+        "name": {
+          "en": "Exponential"
+        },
+        "preview": "e^{x}",
+        "latex": "e^{x}",
+        "deps": []
+      },
+      "log": {
+        "name": {
+          "en": "Logarithm with base"
+        },
+        "preview": "\\log_{b}(x)",
+        "latex": "\\log_{b}(x)",
+        "deps": []
+      },
+      "±": {
+        "name": {
+          "en": "Plus or minus"
+        },
+        "preview": "\\pm",
+        "latex": "\\pm",
+        "deps": []
+      },
       "∑": {
-        "deps": [
-          {
-            "name": "amsmath"
-          },
-          {
-            "name": "geometry",
-            "options": [
-              "margin=1in"
-            ]
-          }
-        ],
         "name": {
           "en": "Summation",
           "es": "Sumatoria"
         },
-        "preview": "\\sum",
-        "latex": "\\sum_{i=1}^{n} a_i"
-      },
-      "∫": {
-        "name": {
-          "en": "Integral"
-        },
-        "preview": "\\int",
-        "latex": "$\\int_a^b f(x)\\,dx$",
+        "preview": "\\sum_{i=1}^{n} a_i",
+        "latex": "\\sum_{i=1}^{n} a_i",
         "deps": []
       },
-      "∞": {
+      "∏": {
         "name": {
-          "en": "Limit"
+          "en": "Product"
         },
-        "preview": "\\lim",
-        "latex": "$\\lim_{x\\to\\infty} f(x)$",
+        "preview": "\\prod_{i=1}^{n} a_i",
+        "latex": "\\prod_{i=1}^{n} a_i",
         "deps": []
       },
-      "∂": {
+      "Cₙ": {
         "name": {
-          "en": "Derivative"
+          "en": "Binomial coefficient"
         },
-        "preview": "\\partial",
-        "latex": "$\\frac{\\partial f}{\\partial x}$",
-        "deps": []
-      },
-      "[ ]": {
-        "name": {
-          "en": "Matrix"
-        },
-        "preview": "matrix",
-        "latex": "$\\begin{bmatrix}a & b \\\\ c & d\\end{bmatrix}$",
+        "preview": "\\binom{n}{k}",
+        "latex": "\\binom{n}{k}",
         "deps": [
           {
             "name": "amsmath"
           }
         ]
       },
-      "±": {
+      "( )": {
         "name": {
-          "en": "Quadratic formula"
+          "en": "Scalable parentheses"
         },
-        "preview": "\\frac{-b\\pm\\sqrt{…}}{2a}",
-        "latex": "$x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}$",
+        "preview": "\\left( x \\right)",
+        "latex": "\\left( x \\right)",
         "deps": []
       },
-      "π": {
+      "|x|": {
         "name": {
-          "en": "Euler’s identity"
+          "en": "Absolute value"
         },
-        "preview": "e^{i\\pi}+1=0",
-        "latex": "$e^{i\\pi}+1=0$",
+        "preview": "\\left\\lvert x \\right\\rvert",
+        "latex": "\\left\\lvert x \\right\\rvert",
+        "deps": [
+          {
+            "name": "amsmath"
+          }
+        ]
+      },
+      "‖·‖": {
+        "name": {
+          "en": "Norm"
+        },
+        "preview": "\\left\\lVert x \\right\\rVert",
+        "latex": "\\left\\lVert x \\right\\rVert",
+        "deps": [
+          {
+            "name": "amsmath"
+          }
+        ]
+      },
+      "⟨⟩": {
+        "name": {
+          "en": "Inner product"
+        },
+        "preview": "\\langle u,v\\rangle",
+        "latex": "\\langle u,v\\rangle",
         "deps": []
+      },
+      "[ ]": {
+        "name": {
+          "en": "Matrix"
+        },
+        "preview": "\\begin{bmatrix}",
+        "latex": "\\begin{bmatrix}a & b \\\\ c & d\\end{bmatrix}",
+        "deps": [
+          {
+            "name": "amsmath"
+          }
+        ]
+      },
+      "det": {
+        "name": {
+          "en": "Determinant"
+        },
+        "preview": "\\begin{vmatrix}",
+        "latex": "\\begin{vmatrix}a & b \\\\ c & d\\end{vmatrix}",
+        "deps": [
+          {
+            "name": "amsmath"
+          }
+        ]
+      },
+      "Aᵀ": {
+        "name": {
+          "en": "Transpose"
+        },
+        "preview": "A^{\\mathsf T}",
+        "latex": "A^{\\mathsf T}",
+        "deps": []
+      },
+      "z̄": {
+        "name": {
+          "en": "Complex conjugate"
+        },
+        "preview": "\\overline{z}",
+        "latex": "\\overline{z}",
+        "deps": []
+      },
+      "tr": {
+        "name": {
+          "en": "Trace"
+        },
+        "preview": "\\operatorname{tr}(A)",
+        "latex": "\\operatorname{tr}(A)",
+        "deps": [
+          {
+            "name": "amsmath"
+          }
+        ]
+      },
+      "⊕": {
+        "name": {
+          "en": "Direct sum"
+        },
+        "preview": "\\oplus",
+        "latex": "\\oplus",
+        "deps": []
+      },
+      "⊗": {
+        "name": {
+          "en": "Tensor product"
+        },
+        "preview": "\\otimes",
+        "latex": "\\otimes",
+        "deps": []
+      },
+      "mod": {
+        "name": {
+          "en": "Congruence"
+        },
+        "preview": "a\\equiv b\\pmod n",
+        "latex": "a\\equiv b\\pmod n",
+        "deps": []
+      },
+      "ℝ": {
+        "name": {
+          "en": "Number set"
+        },
+        "preview": "\\mathbb{R}",
+        "latex": "\\mathbb{R}",
+        "deps": [
+          {
+            "name": "amsfonts"
+          }
+        ]
+      },
+      "{ }": {
+        "name": {
+          "en": "Set builder"
+        },
+        "preview": "\\Set{x | P(x)}",
+        "latex": "\\Set{x | P(x)}",
+        "deps": [
+          {
+            "name": "braket"
+          }
+        ]
+      },
+      "{…": {
+        "name": {
+          "en": "Piecewise function"
+        },
+        "preview": "\\begin{cases}",
+        "latex": "\\begin{cases}a,& x<0 \\\\ b,& x\\geq 0\\end{cases}",
+        "deps": [
+          {
+            "name": "amsmath"
+          }
+        ]
+      }
+    }
+  },
+  "calculus": {
+    "name": {
+      "en": "Mathematics - Calculus",
+      "es": "Matemáticas - Cálculo"
+    },
+    "items": {
+      "∞": {
+        "name": {
+          "en": "Limit"
+        },
+        "preview": "\\lim_{x\\to\\infty} f(x)",
+        "latex": "\\lim_{x\\to\\infty} f(x)",
+        "deps": []
+      },
+      "d": {
+        "name": {
+          "en": "Derivative"
+        },
+        "preview": "\\odv{f}{x}",
+        "latex": "\\odv{f}{x}",
+        "deps": [
+          {
+            "name": "derivative"
+          }
+        ]
+      },
+      "∂": {
+        "name": {
+          "en": "Partial derivative"
+        },
+        "preview": "\\pdv{f}{x}",
+        "latex": "\\pdv{f}{x}",
+        "deps": [
+          {
+            "name": "derivative"
+          }
+        ]
+      },
+      "dⁿ": {
+        "name": {
+          "en": "Nth derivative"
+        },
+        "preview": "\\odv[n]{f}{x}",
+        "latex": "\\odv[n]{f}{x}",
+        "deps": [
+          {
+            "name": "derivative"
+          }
+        ]
+      },
+      "∫": {
+        "name": {
+          "en": "Definite integral"
+        },
+        "preview": "\\int_a^b f(x)\\,\\mathrm{d}x",
+        "latex": "\\int_a^b f(x)\\,\\mathrm{d}x",
+        "deps": []
+      },
+      "∬": {
+        "name": {
+          "en": "Double integral"
+        },
+        "preview": "\\iint_D f(x,y)\\,\\mathrm{d}A",
+        "latex": "\\iint_D f(x,y)\\,\\mathrm{d}A",
+        "deps": [
+          {
+            "name": "amsmath"
+          }
+        ]
+      },
+      "∭": {
+        "name": {
+          "en": "Triple integral"
+        },
+        "preview": "\\iiint_V f\\,\\mathrm{d}V",
+        "latex": "\\iiint_V f\\,\\mathrm{d}V",
+        "deps": [
+          {
+            "name": "amsmath"
+          }
+        ]
+      },
+      "∮": {
+        "name": {
+          "en": "Contour integral"
+        },
+        "preview": "\\oint_C f(z)\\,\\mathrm{d}z",
+        "latex": "\\oint_C f(z)\\,\\mathrm{d}z",
+        "deps": []
+      },
+      "|ᵇ": {
+        "name": {
+          "en": "Evaluation at bounds"
+        },
+        "preview": "\\left. F(x) \\right|_{a}^{b}",
+        "latex": "\\left. F(x) \\right|_{a}^{b}",
+        "deps": []
+      },
+      "∇": {
+        "name": {
+          "en": "Gradient"
+        },
+        "preview": "\\nabla f",
+        "latex": "\\nabla f",
+        "deps": []
+      },
+      "∇·": {
+        "name": {
+          "en": "Divergence"
+        },
+        "preview": "\\nabla\\cdot\\mathbf{F}",
+        "latex": "\\nabla\\cdot\\mathbf{F}",
+        "deps": []
+      },
+      "∇×": {
+        "name": {
+          "en": "Curl"
+        },
+        "preview": "\\nabla\\times\\mathbf{F}",
+        "latex": "\\nabla\\times\\mathbf{F}",
+        "deps": []
+      },
+      "∇²": {
+        "name": {
+          "en": "Laplacian"
+        },
+        "preview": "\\nabla^2 f",
+        "latex": "\\nabla^2 f",
+        "deps": []
+      },
+      "∘": {
+        "name": {
+          "en": "Composition"
+        },
+        "preview": "f\\circ g",
+        "latex": "f\\circ g",
+        "deps": []
+      },
+      "ℱ": {
+        "name": {
+          "en": "Fourier transform"
+        },
+        "preview": "\\mathcal{F}\\{f\\}",
+        "latex": "\\mathcal{F}\\{f\\}",
+        "deps": []
+      },
+      "ℒ": {
+        "name": {
+          "en": "Laplace transform"
+        },
+        "preview": "\\mathcal{L}\\{f\\}",
+        "latex": "\\mathcal{L}\\{f\\}",
+        "deps": []
+      },
+      "∗": {
+        "name": {
+          "en": "Convolution"
+        },
+        "preview": "f\\ast g",
+        "latex": "f\\ast g",
+        "deps": []
+      }
+    }
+  },
+  "physics": {
+    "name": {
+      "en": "Mathematics - Physics",
+      "es": "Matemáticas - Física"
+    },
+    "items": {
+      "v⃗": {
+        "name": {
+          "en": "Vector arrow"
+        },
+        "preview": "\\vec{v}",
+        "latex": "\\vec{v}",
+        "deps": []
+      },
+      "𝐅": {
+        "name": {
+          "en": "Bold vector"
+        },
+        "preview": "\\mathbf{F}",
+        "latex": "\\mathbf{F}",
+        "deps": []
+      },
+      "r̂": {
+        "name": {
+          "en": "Unit vector"
+        },
+        "preview": "\\hat{\\mathbf{r}}",
+        "latex": "\\hat{\\mathbf{r}}",
+        "deps": []
+      },
+      "·": {
+        "name": {
+          "en": "Dot product"
+        },
+        "preview": "\\mathbf{a}\\cdot\\mathbf{b}",
+        "latex": "\\mathbf{a}\\cdot\\mathbf{b}",
+        "deps": []
+      },
+      "×": {
+        "name": {
+          "en": "Cross product"
+        },
+        "preview": "\\mathbf{a}\\times\\mathbf{b}",
+        "latex": "\\mathbf{a}\\times\\mathbf{b}",
+        "deps": []
+      },
+      "ẋ": {
+        "name": {
+          "en": "Time derivative"
+        },
+        "preview": "\\dot{x}",
+        "latex": "\\dot{x}",
+        "deps": []
+      },
+      "ẍ": {
+        "name": {
+          "en": "Second time derivative"
+        },
+        "preview": "\\ddot{x}",
+        "latex": "\\ddot{x}",
+        "deps": []
+      },
+      "Δ": {
+        "name": {
+          "en": "Finite change"
+        },
+        "preview": "\\Delta x",
+        "latex": "\\Delta x",
+        "deps": []
+      },
+      "δ": {
+        "name": {
+          "en": "Variation"
+        },
+        "preview": "\\delta S",
+        "latex": "\\delta S",
+        "deps": []
+      },
+      "Tμ": {
+        "name": {
+          "en": "Tensor indices"
+        },
+        "preview": "T^{\\mu}{}_{\\nu}",
+        "latex": "T^{\\mu}{}_{\\nu}",
+        "deps": []
+      },
+      "ℒq": {
+        "name": {
+          "en": "Lagrangian"
+        },
+        "preview": "\\mathcal{L}",
+        "latex": "\\mathcal{L}",
+        "deps": []
+      },
+      "10ⁿ": {
+        "name": {
+          "en": "Scientific notation"
+        },
+        "preview": "a\\times 10^{n}",
+        "latex": "a\\times 10^{n}",
+        "deps": []
+      },
+      "m/s": {
+        "name": {
+          "en": "Unit with exponent"
+        },
+        "preview": "\\unit{\\metre\\per\\second}",
+        "latex": "\\unit{\\metre\\per\\second}",
+        "deps": [
+          {
+            "name": "siunitx"
+          }
+        ]
+      }
+    }
+  },
+  "quantum-physics": {
+    "name": {
+      "en": "Mathematics - Quantum Physics",
+      "es": "Matemáticas - Física cuántica"
+    },
+    "items": {
+      "⟨ψ|": {
+        "name": {
+          "en": "Bra"
+        },
+        "preview": "\\bra{}",
+        "latex": "\\bra{\\psi}",
+        "deps": [
+          {
+            "name": "braket"
+          }
+        ]
+      },
+      "|ψ⟩": {
+        "name": {
+          "en": "Ket"
+        },
+        "preview": "\\ket{}",
+        "latex": "\\ket{\\psi}",
+        "deps": [
+          {
+            "name": "braket"
+          }
+        ]
+      },
+      "⟨φ": {
+        "name": {
+          "en": "Bra–ket"
+        },
+        "preview": "\\braket{\\phi|\\psi}",
+        "latex": "\\braket{\\phi|\\psi}",
+        "deps": [
+          {
+            "name": "braket"
+          }
+        ]
+      },
+      "|⟩⟨": {
+        "name": {
+          "en": "Outer product"
+        },
+        "preview": "\\ket{\\psi}\\bra{\\phi}",
+        "latex": "\\ket{\\psi}\\bra{\\phi}",
+        "deps": [
+          {
+            "name": "braket"
+          }
+        ]
+      },
+      "Â": {
+        "name": {
+          "en": "Operator"
+        },
+        "preview": "\\hat{A}",
+        "latex": "\\hat{A}",
+        "deps": []
+      },
+      "A†": {
+        "name": {
+          "en": "Adjoint"
+        },
+        "preview": "A^{\\dagger}",
+        "latex": "A^{\\dagger}",
+        "deps": []
+      },
+      "⟨A": {
+        "name": {
+          "en": "Expectation value"
+        },
+        "preview": "\\braket{\\psi|\\hat{A}|\\psi}",
+        "latex": "\\braket{\\psi|\\hat{A}|\\psi}",
+        "deps": [
+          {
+            "name": "braket"
+          }
+        ]
+      },
+      "[A]": {
+        "name": {
+          "en": "Commutator"
+        },
+        "preview": "[A,B]",
+        "latex": "[A,B]",
+        "deps": []
+      },
+      "{A}": {
+        "name": {
+          "en": "Anticommutator"
+        },
+        "preview": "\\{A,B\\}",
+        "latex": "\\{A,B\\}",
+        "deps": []
+      },
+      "ρ̂": {
+        "name": {
+          "en": "Density operator"
+        },
+        "preview": "\\hat{\\rho}",
+        "latex": "\\hat{\\rho}",
+        "deps": []
+      },
+      "ρₐ": {
+        "name": {
+          "en": "Partial trace"
+        },
+        "preview": "\\operatorname{Tr}_{B}",
+        "latex": "\\operatorname{Tr}_{B}",
+        "deps": [
+          {
+            "name": "amsmath"
+          }
+        ]
+      },
+      "σᵢ": {
+        "name": {
+          "en": "Pauli operator"
+        },
+        "preview": "\\sigma_{i}",
+        "latex": "\\sigma_{i}",
+        "deps": []
+      },
+      "δᵢ": {
+        "name": {
+          "en": "Kronecker delta"
+        },
+        "preview": "\\delta_{ij}",
+        "latex": "\\delta_{ij}",
+        "deps": []
+      },
+      "↑": {
+        "name": {
+          "en": "Spin up"
+        },
+        "preview": "\\ket{\\uparrow}",
+        "latex": "\\ket{\\uparrow}",
+        "deps": [
+          {
+            "name": "braket"
+          }
+        ]
+      },
+      "↓": {
+        "name": {
+          "en": "Spin down"
+        },
+        "preview": "\\ket{\\downarrow}",
+        "latex": "\\ket{\\downarrow}",
+        "deps": [
+          {
+            "name": "braket"
+          }
+        ]
       }
     }
   },
   "formatting": {
     "name": {
-      "en": "Formatting"
+      "en": "Formatting",
+      "es": "Formato"
     },
     "items": {
       "B": {
@@ -168,6 +1139,214 @@
         "latex": "\\textit{text}",
         "deps": []
       },
+      "Aa": {
+        "name": {
+          "en": "Small caps"
+        },
+        "preview": "\\textsc{text}",
+        "latex": "\\textsc{text}",
+        "deps": []
+      },
+      "Em": {
+        "name": {
+          "en": "Emphasis"
+        },
+        "preview": "\\emph{text}",
+        "latex": "\\emph{text}",
+        "deps": []
+      },
+      "U": {
+        "name": {
+          "en": "Underline"
+        },
+        "preview": "\\underline{text}",
+        "latex": "\\underline{text}",
+        "deps": []
+      },
+      "T₁": {
+        "name": {
+          "en": "Text subscript"
+        },
+        "preview": "\\textsubscript{index}",
+        "latex": "\\textsubscript{index}",
+        "deps": []
+      },
+      "T¹": {
+        "name": {
+          "en": "Text superscript"
+        },
+        "preview": "\\textsuperscript{index}",
+        "latex": "\\textsuperscript{index}",
+        "deps": []
+      },
+      "↦": {
+        "name": {
+          "en": "Right alignment"
+        },
+        "preview": "\\begin{flushright}",
+        "latex": "\\begin{flushright}\n  Text\n\\end{flushright}",
+        "deps": []
+      },
+      "↤": {
+        "name": {
+          "en": "Left alignment"
+        },
+        "preview": "\\begin{flushleft}",
+        "latex": "\\begin{flushleft}\n  Text\n\\end{flushleft}",
+        "deps": []
+      },
+      "↔": {
+        "name": {
+          "en": "Center alignment"
+        },
+        "preview": "\\begin{center}",
+        "latex": "\\begin{center}\n  Text\n\\end{center}",
+        "deps": []
+      },
+      "⋯": {
+        "name": {
+          "en": "Dotted leader"
+        },
+        "preview": "\\dotfill",
+        "latex": "\\dotfill",
+        "deps": []
+      },
+      "⟷": {
+        "name": {
+          "en": "Flexible space"
+        },
+        "preview": "\\hfill",
+        "latex": "\\hfill",
+        "deps": []
+      },
+      "━": {
+        "name": {
+          "en": "Horizontal rule"
+        },
+        "preview": "\\noindent\\rule{\\linewidth}{0.4pt}",
+        "latex": "\\noindent\\rule{\\linewidth}{0.4pt}",
+        "deps": []
+      },
+      "▭": {
+        "name": {
+          "en": "Framed text"
+        },
+        "preview": "\\fbox{text}",
+        "latex": "\\fbox{text}",
+        "deps": []
+      },
+      "◉": {
+        "name": {
+          "en": "Text color"
+        },
+        "preview": "\\textcolor{blue}{text}",
+        "latex": "\\textcolor{blue}{text}",
+        "deps": [
+          {
+            "name": "xcolor"
+          }
+        ]
+      },
+      "▰": {
+        "name": {
+          "en": "Highlight"
+        },
+        "preview": "\\colorbox{yellow!35}{text}",
+        "latex": "\\colorbox{yellow!35}{text}",
+        "deps": [
+          {
+            "name": "xcolor"
+          }
+        ]
+      },
+      "⤴": {
+        "name": {
+          "en": "Raised text"
+        },
+        "preview": "\\raisebox{0.5ex}{text}",
+        "latex": "\\raisebox{0.5ex}{text}",
+        "deps": []
+      },
+      "⟳": {
+        "name": {
+          "en": "Rotate text"
+        },
+        "preview": "\\rotatebox{90}{text}",
+        "latex": "\\rotatebox{90}{text}",
+        "deps": [
+          {
+            "name": "graphicx"
+          }
+        ]
+      },
+      "↧": {
+        "name": {
+          "en": "Margin note"
+        },
+        "preview": "\\marginpar{Note}",
+        "latex": "\\marginpar{Note}",
+        "deps": []
+      },
+      "▢": {
+        "name": {
+          "en": "Boxed math"
+        },
+        "preview": "\\boxed{x}",
+        "latex": "\\(\\boxed{x}\\)",
+        "deps": [
+          {
+            "name": "amsmath"
+          }
+        ]
+      },
+      "⏟": {
+        "name": {
+          "en": "Underbrace"
+        },
+        "preview": "\\underbrace{x}_{n}",
+        "latex": "\\(\\underbrace{x}_{n}\\)",
+        "deps": []
+      },
+      "⏞": {
+        "name": {
+          "en": "Overbrace"
+        },
+        "preview": "\\overbrace{x}^{n}",
+        "latex": "\\(\\overbrace{x}^{n}\\)",
+        "deps": []
+      },
+      "≜": {
+        "name": {
+          "en": "Label above symbol"
+        },
+        "preview": "\\overset{a}{=}",
+        "latex": "\\(\\overset{a}{=}\\)",
+        "deps": [
+          {
+            "name": "amsmath"
+          }
+        ]
+      },
+      "⇝": {
+        "name": {
+          "en": "Labeled arrow"
+        },
+        "preview": "\\xrightarrow{f}",
+        "latex": "\\(\\xrightarrow{f}\\)",
+        "deps": [
+          {
+            "name": "amsmath"
+          }
+        ]
+      }
+    }
+  },
+  "code": {
+    "name": {
+      "en": "Code",
+      "es": "Código"
+    },
+    "items": {
       "⌘": {
         "name": {
           "en": "Code"
@@ -175,6 +1354,82 @@
         "preview": "\\texttt{}",
         "latex": "\\texttt{code}",
         "deps": []
+      },
+      "<>": {
+        "name": {
+          "en": "Inline literal"
+        },
+        "preview": "\\verb|code|",
+        "latex": "\\verb|code|",
+        "deps": []
+      },
+      "{}": {
+        "name": {
+          "en": "Verbatim block"
+        },
+        "preview": "\\begin{verbatim}",
+        "latex": "\\begin{verbatim}\ncode\n\\end{verbatim}",
+        "deps": []
+      },
+      "#": {
+        "name": {
+          "en": "Numbered verbatim"
+        },
+        "preview": "\\begin{Verbatim}[numbers=left]",
+        "latex": "\\begin{Verbatim}[numbers=left]\ncode\n\\end{Verbatim}",
+        "deps": [
+          {
+            "name": "fancyvrb"
+          }
+        ]
+      },
+      "</>": {
+        "name": {
+          "en": "Inline listing"
+        },
+        "preview": "\\lstinline|code|",
+        "latex": "\\lstinline|code|",
+        "deps": [
+          {
+            "name": "listings"
+          }
+        ]
+      },
+      "{;}": {
+        "name": {
+          "en": "Code listing"
+        },
+        "preview": "\\begin{lstlisting}[language=Python]",
+        "latex": "\\begin{lstlisting}[language=Python]\n# Code here\n\\end{lstlisting}",
+        "deps": [
+          {
+            "name": "listings"
+          }
+        ]
+      },
+      "λc": {
+        "name": {
+          "en": "Listing style"
+        },
+        "preview": "\\lstset{basicstyle=\\ttfamily\\small,breaklines=true}",
+        "latex": "\\lstset{basicstyle=\\ttfamily\\small,breaklines=true}",
+        "deps": [
+          {
+            "name": "listings"
+          }
+        ]
+      },
+      "⇲": {
+        "name": {
+          "en": "External code"
+        },
+        "preview": "\\lstinputlisting{source.py}",
+        "latex": "\\lstinputlisting{source.py}",
+        "deps": [
+          {
+            "name": "listings"
+          }
+        ]
       }
     }
   }

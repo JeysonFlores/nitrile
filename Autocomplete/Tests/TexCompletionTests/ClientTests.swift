@@ -6,6 +6,10 @@ final class ClientTests: XCTestCase {
         let path = try XCTUnwrap(ProcessInfo.processInfo.environment["TEXLAB"])
         let client = Client(executable: URL(fileURLWithPath: path), file: nil)
         defer { Task { await client.stop() } }
+        for prefix in ["\\begi", "\\begin"] {
+            let results = try await client.suggestions(text: prefix, caret: prefix.utf16.count)
+            XCTAssertEqual(results.first?.text, "begin")
+        }
         for (source, replacement, expected) in [
             ("\\fra", "frac", "\\frac"),
             ("\\begin{ite", "itemize", "\\begin{itemize"),

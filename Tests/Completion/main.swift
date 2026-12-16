@@ -45,7 +45,15 @@ MainActor.assumeIsolated {
         precondition(text == "\\frac{}", "Existing braces duplicated: \(text)")
         view.insertText("x", replacementRange: view.selectedRange())
         precondition(text == "\\frac{x}")
-        print("Tab, Return, cursor placement, existing braces and undo passed")
+        view.insertText("\\begin", replacementRange: NSRange(location: 0, length: text.utf16.count))
+        let timeout = Date(timeIntervalSinceNow: 5)
+        while window.childWindows?.isEmpty != false && Date() < timeout {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+        }
+        view.doCommand(by: #selector(NSResponder.insertTab(_:)))
+        precondition(text == "\\begin{}", "Expected exact command completion, got \(text)")
+        precondition(view.selectedRange() == NSRange(location: 7, length: 0))
+        print("Exact matches, Tab, Return, cursor placement, existing braces and undo passed")
     }
     window.contentView = nil
 }

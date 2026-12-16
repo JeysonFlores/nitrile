@@ -115,14 +115,11 @@ public final class CompletionController {
         let source = editor.string as NSString
         let range = suggestion.range
         guard NSMaxRange(range) <= source.length else { return }
-        // TexLab replaces the command name after the backslash. Values inside
-        // \ref{...}, \begin{...}, etc. already belong to an argument.
-        let command = range.location > 0 && source.substring(with: NSRange(location: range.location - 1, length: 1)) == "\\"
         let end = NSMaxRange(range)
         let existingBrace = end < source.length && source.substring(with: NSRange(location: end, length: 1)) == "{"
         var replacement = suggestion.text
         var insertionPoint = range.location + replacement.utf16.count
-        if command {
+        if suggestion.isCommand {
             if replacement.hasSuffix("{}") {
                 insertionPoint -= 1
             } else {

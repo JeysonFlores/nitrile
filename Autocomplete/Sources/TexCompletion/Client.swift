@@ -8,6 +8,7 @@ struct Suggestion: Sendable {
     let label: String
     let text: String
     let range: NSRange
+    let isCommand: Bool
 }
 
 // One lazily started server per open source editor. The controller serializes
@@ -88,8 +89,11 @@ actor Client {
                   end.character <= string.length - (caret - column) else { return nil }
             let range = NSRange(location: caret - column + start.character,
                                 length: end.character - start.character)
-            guard string.substring(with: range) != edit.newText else { return nil }
-            return Suggestion(label: item.label, text: edit.newText, range: range)
+            // Exact command matches still insert braces or move into an existing argument.
+            let isCommand = range.location > 0 &&
+                string.substring(with: NSRange(location: range.location - 1, length: 1)) == "\\"
+            guard isCommand || string.substring(with: range) != edit.newText else { return nil }
+            return Suggestion(label: item.label, text: edit.newText, range: range, isCommand: isCommand)
         }
     }
 

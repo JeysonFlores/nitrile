@@ -6,9 +6,12 @@ MainActor.assumeIsolated {
                           styleMask: [.titled], backing: .buffered, defer: false)
     let original = "🌙 \\section{Test} \\% % comment\n$x^2$"
     var source = original
+    let suite = "dev.nitrile.editor-tests." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
     let selection = SourceSelection()
     let host = NSHostingView(rootView: SourceEditor(text: Binding(get: { source }, set: { source = $0 }),
-                                                    selection: selection))
+                                                    selection: selection).defaultAppStorage(defaults))
     window.contentView = host
     window.orderBack(nil)
     func settle() { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1)) }
@@ -26,6 +29,24 @@ MainActor.assumeIsolated {
         precondition(color("comment") == .secondaryLabelColor)
         precondition(color("^") == .systemPink)
         view.setSelectedRange((source as NSString).range(of: "Test"))
+        let range = view.selectedRange()
+        func sourceFont() -> NSFont? {
+            view.textStorage?.attribute(.font, at: range.location, effectiveRange: nil) as? NSFont
+        }
+        precondition(sourceFont()?.pointSize == 12)
+        defaults.set("Menlo", forKey: EditorFont.familyKey)
+        settle()
+        precondition(sourceFont()?.familyName == "Menlo")
+        for size in [20, 48, 8, 12] {
+            defaults.set(size, forKey: EditorFont.key)
+            settle()
+            precondition(sourceFont()?.pointSize == CGFloat(size) && sourceFont()?.familyName == "Menlo")
+            precondition(view.selectedRange() == range && source == original)
+            precondition(color("section") == .systemBlue)
+        }
+        defaults.removeObject(forKey: EditorFont.familyKey)
+        settle()
+        precondition(sourceFont() == NSFont.monospacedSystemFont(ofSize: 12, weight: .regular))
         selection.insert("\\alpha")
         settle()
         precondition(source.contains("{\\alpha}") && color("\\alpha") == .systemBlue)

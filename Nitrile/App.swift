@@ -53,6 +53,14 @@ struct NitrileApp: App {
         DocumentGroup(newDocument: Manuscript()) { file in
             Workspace(document: file.$document, file: file.fileURL)
         }.defaultSize(width: 1240, height: 820)
+
+        Settings {
+            TabView {
+                EditorSettings()
+                    .tabItem { Label("Editor", systemImage: "textformat.size") }
+            }
+            .frame(width: 440, height: 280)
+        }
     }
 }
 
@@ -155,8 +163,14 @@ struct Workspace: View {
     var editor: some View {
         VStack(spacing: 0) {
             HStack {
-                Label((asset ?? file)?.lastPathComponent ?? "Source", systemImage: "chevron.left.forwardslash.chevron.right")
-                    .bold().lineLimit(1).truncationMode(.middle)
+                Label {
+                    Text((asset ?? file)?.lastPathComponent ?? "Source")
+                        .fontWeight(.thin)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                } icon: {
+                    Image(systemName: "chevron.left.forwardslash.chevron.right").fontWeight(.thin)
+                }
                 Spacer()
                 if asset != nil {
                     Button("Back to source", systemImage: "xmark") { asset = nil }
@@ -169,7 +183,7 @@ struct Workspace: View {
             Divider()
             SourceEditor(text: $document.source, selection: selection)
                 .disabled(switching || asset != nil)
-                .background(.background.opacity(0.8))
+                .background(Color.panelBackground)
                 .overlay {
                     if let asset { AssetPreview(url: asset).id(asset).background(.background) }
                 }
@@ -182,13 +196,14 @@ struct Workspace: View {
                 let stale = rendered != nil && rendered != document.source
                 ViewThatFits(in: .horizontal) {
                     HStack {
-                        Label("Preview", systemImage: "doc.richtext").bold()
+                        Label("Preview", systemImage: "doc.richtext").fontWeight(.thin)
                         if stale {
                             Text("Out of date").font(.caption).foregroundStyle(.secondary)
                         }
                     }.fixedSize()
-                    Text(stale ? "Out of date" : "Preview").bold().fixedSize()
+                    Text(stale ? "Out of date" : "Preview").fontWeight(stale ? .bold : .thin).fixedSize()
                     Image(systemName: stale ? "clock.badge.exclamationmark" : "doc.richtext")
+                        .fontWeight(stale ? .regular : .thin)
                         .help(stale ? "Preview is out of date" : "Preview")
                 }
                 Spacer(minLength: 0)
@@ -206,8 +221,8 @@ struct Workspace: View {
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 42, maxHeight: 42)
             Divider()
-            Color.clear.overlay {
-                Preview(view: pdf).padding(10)
+            Color.panelBackground.overlay {
+                Preview(view: pdf).opacity(rendered == nil ? 0 : 1)
                 if rendered == nil {
                     ContentUnavailableView(running ? "Rendering…" : "Compile to preview",
                                            systemImage: "doc.richtext")
@@ -219,10 +234,11 @@ struct Workspace: View {
     var panel: some View {
         VStack(spacing: 0) {
             HStack {
-                Picker("Output", selection: $layout.terminal) {
-                    Text("Terminal").tag(true)
-                    Text("Build log").tag(false)
-                }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                SlidingSwitch(selection: $layout.terminal, firstValue: true, width: 74) {
+                    Text("Terminal")
+                } second: {
+                    Text("Build log")
+                }
                 Spacer()
                 if layout.terminal {
                     Button { session = UUID() } label: {
@@ -247,10 +263,12 @@ struct Workspace: View {
                     ScrollView {
                         Text(log).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(10)
-                    }.background(.background)
+                    }
                 }
             }
+            .animation(.easeInOut(duration: 0.2), value: layout.terminal)
         }
+        .background(Color.panelBackground)
     }
 
     func compile() {

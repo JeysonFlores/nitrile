@@ -4,9 +4,6 @@ struct ProjectSidebar: View {
     let file: URL?
     let insert: (String) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.layoutDirection) private var direction
-    private let segmentWidth: CGFloat = 50
-    private let segmentSpacing: CGFloat = 2
     @Binding var files: Bool
     @State private var query = ""
     @Binding var folder: URL?
@@ -17,21 +14,13 @@ struct ProjectSidebar: View {
     @State private var revision = 0
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: segmentSpacing) {
-                segment(false, icon: "function", title: "Formulas and snippets")
-                segment(true, icon: "folder", title: "Project files")
+            SlidingSwitch(selection: $files, firstValue: false, width: 50) {
+                Image(systemName: "function")
+                    .accessibilityLabel("Formulas and snippets").help("Formulas and snippets")
+            } second: {
+                Image(systemName: "folder")
+                    .accessibilityLabel("Project files").help("Project files")
             }
-            .background {
-                // A single indicator can reverse mid-slide without crossfading buttons.
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.accentColor)
-                    .frame(width: segmentWidth)
-                    .offset(x: (files == (direction == .leftToRight) ? 1 : -1) * (segmentWidth + segmentSpacing) / 2)
-                    .allowsHitTesting(false)
-            }
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: files)
-            .padding(3)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: 9))
             .frame(height: 42)
             Divider()
             ZStack {
@@ -54,19 +43,6 @@ struct ProjectSidebar: View {
             .clipped()
             .animation(.easeInOut(duration: reduceMotion ? 0.12 : 0.2), value: files)
         }
-    }
-
-    private func segment(_ mode: Bool, icon: String, title: String) -> some View {
-        Button { files = mode } label: {
-            Image(systemName: icon)
-                .frame(width: segmentWidth, height: 24)
-                .foregroundStyle(files == mode ? Color.white : Color.secondary)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(files == mode ? .isSelected : [])
-        .help(title)
     }
 
     private func browser(_ root: URL) -> some View {
@@ -92,7 +68,7 @@ struct ProjectSidebar: View {
                 FolderRows(directory: root, file: asset ?? file, showHidden: showHidden,
                            expanded: $expanded, open: selectFile)
                     .id(revision).padding(8)
-            }.background(.background.opacity(0.8))
+            }.background(Color.panelBackground)
         }
         .onChange(of: root) { expanded.removeAll() }
         .onChange(of: showHidden) { revision += 1 }

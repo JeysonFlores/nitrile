@@ -1,7 +1,11 @@
 import SwiftUI
 import PDFKit
 import Quartz
-import SwiftTerm
+import class SwiftTerm.LocalProcessTerminalView
+
+extension Color {
+    static let panelBackground = Color(nsColor: .textBackgroundColor)
+}
 
 struct Shell: NSViewRepresentable {
     @Environment(\.colorScheme) private var colorScheme
@@ -14,7 +18,9 @@ struct Shell: NSViewRepresentable {
         return view
     }
     func updateNSView(_ view: LocalProcessTerminalView, context: Context) {
-        let background: NSColor = colorScheme == .dark ? .black : .white
+        // SwiftTerm caches RGB values, so resolve the dynamic color on appearance changes.
+        let resolved = Color.panelBackground.resolve(in: context.environment)
+        let background = NSColor(cgColor: resolved.cgColor)?.usingColorSpace(.sRGB) ?? .textBackgroundColor
         let foreground: NSColor = colorScheme == .dark ? .white : .black
         guard view.nativeBackgroundColor != background || view.nativeForegroundColor != foreground else { return }
         view.nativeBackgroundColor = background
@@ -34,7 +40,9 @@ struct Preview: NSViewRepresentable {
     func makeNSView(context: Context) -> PDFView {
         view.autoScales = true
         view.displayMode = .singlePageContinuous
-        view.backgroundColor = .clear
+        view.displaysPageBreaks = false
+        view.pageShadowsEnabled = false
+        view.backgroundColor = .white
         return view
     }
     func updateNSView(_ view: PDFView, context: Context) {}
@@ -104,7 +112,7 @@ struct Library: View {
                 .padding(.vertical, 14)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(.background.opacity(0.8))
+            .background(Color.panelBackground)
         }
     }
 }
@@ -184,4 +192,44 @@ struct AssetPreview: NSViewRepresentable {
         return view
     }
     func updateNSView(_ view: QLPreviewView, context: Context) {}
+}
+
+struct SlidingSwitch<First: View, Second: View>: View {
+    @Binding var selection: Bool
+    let firstValue: Bool
+    let width: CGFloat
+    @ViewBuilder let first: () -> First
+    @ViewBuilder let second: () -> Second
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var direction
+    private let spacing: CGFloat = 2
+
+    var body: some View {
+        HStack(spacing: spacing) {
+            segment(firstValue, label: first)
+            segment(!firstValue, label: second)
+        }
+        .background {
+            let onLeft = (selection == firstValue) == (direction == .leftToRight)
+            RoundedRectangle(cornerRadius: 6)
+                .fill(Color.accentColor)
+                .frame(width: width)
+                .offset(x: (onLeft ? -1 : 1) * (width + spacing) / 2)
+                .allowsHitTesting(false)
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: selection)
+        .padding(3)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 9))
+    }
+
+    private func segment<Label: View>(_ value: Bool, label: () -> Label) -> some View {
+        Button { selection = value } label: {
+            label()
+                .frame(width: width, height: 24)
+                .foregroundStyle(selection == value ? Color.white : Color.secondary)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selection == value ? .isSelected : [])
+    }
 }

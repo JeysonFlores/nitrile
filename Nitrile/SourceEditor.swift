@@ -1,5 +1,52 @@
 import SwiftUI
 
+enum EditorFont {
+    static let key = "editor.fontSize"
+    static let familyKey = "editor.fontFamily"
+    static let defaultSize = 12
+
+    @MainActor
+    static func resolve(family: String, size: Int) -> NSFont {
+        if !family.isEmpty, let font = NSFontManager.shared.font(
+            withFamily: family, traits: [], weight: 5, size: CGFloat(size)
+        ) { return font }
+        return .monospacedSystemFont(ofSize: CGFloat(size), weight: .regular)
+    }
+
+    static let sizes = 8...48
+}
+
+struct EditorSettings: View {
+    @AppStorage(EditorFont.familyKey) private var family = ""
+    @AppStorage(EditorFont.key) private var size = EditorFont.defaultSize
+
+    var body: some View {
+        Form {
+            Picker("Font", selection: $family) {
+                Text("System Monospaced").tag("")
+                Divider()
+                ForEach(NSFontManager.shared.availableFontFamilies.sorted {
+                    $0.localizedStandardCompare($1) == .orderedAscending
+                }, id: \.self) { name in
+                    Text(name).tag(name)
+                }
+            }
+            .pickerStyle(.menu)
+            LabeledContent("Font size") {
+                Stepper("\(size) pt", value: $size, in: EditorFont.sizes)
+                    .monospacedDigit().fixedSize()
+            }
+            Text(#"\section{A}"#)
+                .font(Font(EditorFont.resolve(family: family, size: size)))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+            Button("Reset to \(EditorFont.defaultSize) pt") { size = EditorFont.defaultSize }
+                .disabled(size == EditorFont.defaultSize)
+        }
+        .formStyle(.grouped)
+    }
+}
+
 @MainActor
 final class SourceSelection {
     weak var view: NSTextView?
@@ -12,6 +59,8 @@ final class SourceSelection {
 }
 
 struct SourceEditor: NSViewRepresentable {
+    @AppStorage(EditorFont.familyKey) private var family = ""
+    @AppStorage(EditorFont.key) private var size = EditorFont.defaultSize
     @Binding var text: String
     let selection: SourceSelection
 
@@ -33,7 +82,7 @@ struct SourceEditor: NSViewRepresentable {
         view.isHorizontallyResizable = false
         view.textContainer?.widthTracksTextView = true
         view.textContainerInset = NSSize(width: 12, height: 12)
-        view.font = .monospacedSystemFont(ofSize: 14, weight: .regular)
+        context.coordinator.applyFont(family, size: size, to: view)
         view.textColor = .textColor
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = 4
@@ -47,7 +96,9 @@ struct SourceEditor: NSViewRepresentable {
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.text = $text
-        guard let view = selection.view, view.string != text, !view.hasMarkedText() else { return }
+        guard let view = selection.view else { return }
+        context.coordinator.applyFont(family, size: size, to: view)
+        guard view.string != text, !view.hasMarkedText() else { return }
         let caret = view.selectedRange().location
         view.string = text
         view.setSelectedRange(NSRange(location: min(caret, text.utf16.count), length: 0))
@@ -57,6 +108,16 @@ struct SourceEditor: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextViewDelegate {
         var text: Binding<String>
         private var changed: NSRange?
+        private var appliedFamily: String?
+        private var appliedSize: Int?
+
+        // NSTextView.font can report the fallback font of the first character.
+        @MainActor func applyFont(_ family: String, size: Int, to view: NSTextView) {
+            guard appliedFamily != family || appliedSize != size else { return }
+            view.font = EditorFont.resolve(family: family, size: size)
+            appliedFamily = family
+            appliedSize = size
+        }
 
         init(text: Binding<String>) { self.text = text }
 

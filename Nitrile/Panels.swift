@@ -93,7 +93,10 @@ struct Library: View {
                                             Text(name)
                                             Spacer()
                                         }.frame(height: 30).padding(.horizontal, 6).contentShape(Rectangle())
-                                    }.buttonStyle(.plain).help(code)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .modifier(SidebarRowHover())
+                                    .help(code)
                                 }
                             }
                         }
@@ -108,6 +111,21 @@ struct Library: View {
     }
 }
 
+struct SidebarRowHover: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @State private var hovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color.indigo.opacity(scheme == .dark ? 0.18 : 0.09))
+                    .opacity(hovered ? 1 : 0)
+                    .animation(.easeOut(duration: 0.12), value: hovered)
+            }
+            .onHover { hovered = $0 }
+    }
+}
 
 struct AssetPreview: NSViewRepresentable {
     let url: URL

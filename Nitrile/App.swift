@@ -65,10 +65,7 @@ struct Workspace: View {
     @State private var status = "Ready"
     @State private var rendered: String?
     @State private var log = "Press ⌘R to compile with pdfLaTeX."
-    @State private var showSidebar = true
-    @State private var showPreview = true
-    @State private var showPanel = true
-    @State private var terminal = true
+    @State private var layout = WorkspaceLayout.load()
     @State private var session = UUID()
     @State private var started = false
     @State private var folder: URL?
@@ -77,45 +74,59 @@ struct Workspace: View {
     @State private var generation = UUID()
 
     var body: some View {
-        HSplitView {
-            if showSidebar {
+        HStack(spacing: 0) {
+            if layout.sidebar {
                 ProjectSidebar(file: file, insert: { snippet in
                     asset = nil
                     selection.insert(snippet)
-                }, folder: $folder,
-                   selectFile: selectFile, asset: asset)
-                    .disabled(switching)
-                    .frame(minWidth: 190, idealWidth: 210, maxWidth: 240)
+                }, files: $layout.files, folder: $folder, selectFile: selectFile, asset: asset)
+                .disabled(switching)
+                .frame(width: layout.sidebarWidth)
+                PaneDivider(vertical: true, position: layout.sidebarWidth, label: "Sidebar width") {
+                    layout.sidebarWidth = min(240, max(190, $0))
+                }
             }
             GeometryReader { workspace in
-                VSplitView {
-                    HSplitView {
-                        editor.frame(minWidth: 270, maxWidth: .infinity)
-                        if showPreview { preview.frame(minWidth: 280, maxWidth: .infinity) }
+                let width = workspace.size.width - 1
+                let editorWidth = min(width - 280, max(270, (width * layout.editorFraction).rounded()))
+                let height = workspace.size.height - 1
+                let maxConsole = min(500, height - 300)
+                let consoleHeight = min(maxConsole, layout.consoleHeight)
+                VStack(spacing: 0) {
+                    HStack(spacing: 0) {
+                        editor.frame(width: layout.preview ? editorWidth : workspace.size.width)
+                        if layout.preview {
+                            PaneDivider(vertical: true, position: editorWidth, label: "Editor width") {
+                                layout.editorFraction = min(width - 280, max(270, $0)) / width
+                            }
+                            preview.frame(maxWidth: .infinity)
+                        }
                     }
-                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 300, maxHeight: .infinity)
-
+                    .frame(maxHeight: .infinity)
+                    if layout.console {
+                        PaneDivider(vertical: false, position: height - consoleHeight, label: "Console divider") {
+                            layout.consoleHeight = min(maxConsole, max(110, height - $0))
+                        }
+                    }
                     panel
-                        .frame(width: workspace.size.width)
-                        .frame(minHeight: showPanel ? 110 : 0, idealHeight: showPanel ? 175 : 0,
-                               maxHeight: showPanel ? 500 : 0)
-                        .clipped().opacity(showPanel ? 1 : 0)
+                        .frame(height: layout.console ? consoleHeight : 0)
+                        .clipped().opacity(layout.console ? 1 : 0)
                 }
                 .frame(width: workspace.size.width, height: workspace.size.height)
             }
-            .frame(minWidth: 570)
         }
+        .background(WindowLayoutObserver(layout: $layout))
         .frame(minWidth: 900, minHeight: 580)
         .background(LinearGradient(colors: [.indigo.opacity(0.09), .cyan.opacity(0.045)], startPoint: .topLeading, endPoint: .bottomTrailing))
         .toolbar {
             ToolbarItem(placement: .navigation) {
-                Button("Toggle sidebar", systemImage: "sidebar.left") { showSidebar.toggle() }
+                Button("Toggle sidebar", systemImage: "sidebar.left") { layout.sidebar.toggle() }
                     .keyboardShortcut("s", modifiers: [.control, .command])
                     .help("Toggle sidebar")
             }
             ToolbarItemGroup {
-                Button("Preview", systemImage: "rectangle.righthalf.inset.filled") { showPreview.toggle() }
-                Button("Terminal", systemImage: "terminal") { showPanel.toggle() }
+                Button("Preview", systemImage: "rectangle.righthalf.inset.filled") { layout.preview.toggle() }
+                Button("Terminal", systemImage: "terminal") { layout.console.toggle() }
                     .keyboardShortcut("\u{60}")
             }
             ToolbarItem {
@@ -200,19 +211,19 @@ struct Workspace: View {
     var panel: some View {
         VStack(spacing: 0) {
             HStack {
-                Picker("Output", selection: $terminal) {
+                Picker("Output", selection: $layout.terminal) {
                     Text("Terminal").tag(true)
                     Text("Build log").tag(false)
                 }.pickerStyle(.segmented).labelsHidden().fixedSize()
                 Spacer()
-                if terminal {
+                if layout.terminal {
                     Button { session = UUID() } label: {
                         Image(systemName: "arrow.clockwise").frame(width: 24, height: 24)
                     }
                         .accessibilityLabel("Restart shell")
                         .help("Restart shell in document folder")
                 }
-                Button { showPanel = false } label: {
+                Button { layout.console = false } label: {
                     Image(systemName: "xmark").frame(width: 24, height: 24)
                 }
                 .accessibilityLabel("Hide")
@@ -223,8 +234,8 @@ struct Workspace: View {
             .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36)
             Color.clear.overlay {
                 Shell(directory: file?.deletingLastPathComponent()).id(session)
-                    .opacity(terminal ? 1 : 0).allowsHitTesting(terminal)
-                if !terminal {
+                    .opacity(layout.terminal ? 1 : 0).allowsHitTesting(layout.terminal)
+                if !layout.terminal {
                     ScrollView {
                         Text(log).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(10)
@@ -261,8 +272,8 @@ struct Workspace: View {
                 log = error.localizedDescription
             }
             status = "Build failed"
-            terminal = false
-            showPanel = true
+            layout.terminal = false
+            layout.console = true
         }
     }
 

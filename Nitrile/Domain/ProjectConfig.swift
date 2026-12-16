@@ -7,6 +7,15 @@ struct ProjectConfig: Codable {
         let preview: String?
     }
 
+    struct AgentSession: Codable {
+        let conversationID: String?
+
+        enum CodingKeys: String, CodingKey {
+            case conversationID = "conversation_id"
+        }
+    }
+
+    let agent: [String: AgentSession]?
     let formulas: String
     let custom: [String: Custom]
 
@@ -15,6 +24,7 @@ struct ProjectConfig: Codable {
     init(selected: Set<String>) {
         formulas = Self.all.map(\.id).filter(selected.contains).joined(separator: "*")
         custom = [:]
+        agent = [:]
     }
 
     var groups: [FormulaGroup] {

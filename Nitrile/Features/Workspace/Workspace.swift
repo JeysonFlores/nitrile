@@ -8,6 +8,7 @@ struct Workspace: View {
     let file: URL?
     @State private var selection = SourceSelection()
     @State private var pdf = PDFView()
+    @State private var chat = ChatModel()
     @State private var build = BuildModel()
     @State private var layout = WorkspaceLayout.load()
     @State private var session = UUID()
@@ -28,16 +29,18 @@ struct Workspace: View {
     var body: some View {
         HStack(spacing: 0) {
             if layout.sidebar {
-                ProjectSidebar(root: projectDirectory, file: file, groups: groups, insert: { snippet in
+                let minimumWidth: CGFloat = layout.sidebarTab == .agent ? 326 : 248
+                let sidebarWidth = max(layout.sidebarWidth, minimumWidth)
+                ProjectSidebar(chat: chat, source: { document.source }, root: projectDirectory, file: file, groups: groups, insert: { snippet in
                     guard snapshot == nil else { return }
                     asset = nil
                     selection.insert(snippet)
                 }, tab: $layout.sidebarTab, snapshot: snapshot, filter: $gitFilter,
                    openVersion: openVersion, chooseFolder: chooseFolder, refresh: refresh, selectFile: selectFile, asset: $asset)
                 .disabled(switching)
-                .frame(width: layout.sidebarWidth)
-                PaneDivider(vertical: true, position: layout.sidebarWidth, label: String(localized: "Sidebar width")) {
-                    layout.sidebarWidth = min(240, max(190, $0))
+                .frame(width: sidebarWidth)
+                PaneDivider(vertical: true, position: sidebarWidth, label: String(localized: "Sidebar width")) {
+                    layout.sidebarWidth = min(344, max(minimumWidth, $0))
                 }
             }
             GeometryReader { workspace in
@@ -112,7 +115,16 @@ struct Workspace: View {
             }
             .sharedBackgroundVisibility(.hidden)
         }
+        .onDisappear { chat.stop() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+            chat.stop()
+        }
+        .onChange(of: chat.revision) {
+            refresh()
+            if let root = projectDirectory { DocumentFileOperations.reloadAgentChanges(in: root) }
+        }
         .onChange(of: projectDirectory) {
+            chat.open(projectDirectory)
             snapshot = nil
             gitFilter = GitFilter()
         }
@@ -141,6 +153,7 @@ struct Workspace: View {
             if !started {
                 started = true
                 folder = document.project ?? file.flatMap(ProjectConfig.root(containing:))
+                chat.open(projectDirectory)
                 if let folder { ProjectHistory.record(folder) }
                 refresh()
                 if file == nil && folder == nil { compile() }
@@ -275,6 +288,7 @@ struct Workspace: View {
     private func openVersion(_ commit: GitCommit?) {
         guard !switching else { return }
         if let commit, let root = projectDirectory {
+            chat.stop()
             selection.view?.window?.makeFirstResponder(nil)
             if snapshot?.commit != commit {
                 snapshot = GitSnapshot(repository: GitRepository(root: root), commit: commit)

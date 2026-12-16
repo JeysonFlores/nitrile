@@ -21,6 +21,7 @@ See `README.md` for user workflows, project JSON examples and setup. Paths in th
 | Editing, selection, undo, font, highlighting, gutter | `Features/Editor/SourceEditor.swift` and its coordinator | `EditorSettings.swift`, `LatexHighlight.swift`, `EditorMarks.swift`, `Domain/Diagnostics.swift` |
 | Completion and live diagnostics | `Features/Editor/EditorCompletionProvider.swift` | `Infrastructure/Completion/`, repository-root `Autocomplete/Sources/TexCompletion/` |
 | Formula search, insertion, packages | `Features/Formulas/Library.swift` | `Domain/Formulas.swift`, `Domain/ProjectConfig.swift`, repository-root `StaticData/snippets.json` |
+| CLI chat, attachments, session restoration | `Features/Agent/`, `Features/Explorer/SidebarRail.swift` | `Infrastructure/Agent/` |
 | Sidebar, context menus, rename, clipboard | `Features/Explorer/` | `Infrastructure/Files/`, `Infrastructure/Documents/DocumentFileOperations.swift` |
 | Open, save, switch file | `Workspace.selectFile` | `Infrastructure/Documents/Manuscript.swift`, `DocumentSwitch.swift` |
 | Compile, problems, log, export | `Features/Build/`, `Workspace.compile` | `Infrastructure/LaTeX/Compiler.swift`, `Domain/Diagnostics.swift`, `Features/Preview/` |
@@ -50,6 +51,12 @@ See `README.md` for user workflows, project JSON examples and setup. Paths in th
 - Command-R captures source, URL and generation. `BuildModel.running` prevents concurrent requests for the current document. Render off the main actor. Keep both pdfLaTeX passes, per-pass 60-second timeout, temporary output cleanup and disabled shell escape.
 - Success installs a valid PDF, preserves the page where possible and records rendered source. Failure keeps the last good PDF and opens Problems or Build log. Edits clear issues. Compare current source before publishing diagnostics. A reset changes generation so an old task cannot update the new file or clear its running flag.
 - Merge compiler and live issues through `Problem.merge`. Navigation may switch to an included file. Locations without a line lead to the log. Command-backtick toggles the console.
+
+### Agent
+
+- Keep one ChatModel per workspace. Spawn the CLI on explicit send in the project directory. Use argument arrays, JSON over pipes and CLI authentication. Never bypass approvals. Stop on provider, root or window changes. Hide Agent in history mode.
+- Preserve `agent.<provider>.conversation_id` and unrelated JSON keys. Keep transcripts in local Application Support. Resume by provider ID, never by the CLI's latest session. Respect unsaved buffers and use SourceSelection for explicit insertion.
+- Test with `Tests/Agent/fixture.py` in a temporary project. Avoid sending real prompts, accessing user sessions or logging credentials during tests.
 
 ### Version history
 
@@ -88,6 +95,7 @@ bash Scripts/test-autocomplete.sh build
 Run the matching standalone checks. Use a separate output path per test. Keep these commands, README and scripts current when moving files.
 
 ```sh
+swiftc Nitrile/Domain/Agent/*.swift Nitrile/Infrastructure/Agent/*.swift Nitrile/Features/Agent/ChatModel.swift Tests/Agent/main.swift -o /tmp/nit-agent-check && /tmp/nit-agent-check
 bash Scripts/test-projects.sh --render
 bash Scripts/test-projects.sh --snippets
 swiftc Nitrile/Domain/Diagnostics.swift Nitrile/Infrastructure/LaTeX/Compiler.swift Tests/main.swift -o /tmp/nitrile-check && /tmp/nitrile-check

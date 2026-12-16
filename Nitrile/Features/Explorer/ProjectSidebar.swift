@@ -7,6 +7,8 @@ private struct NameSession {
 }
 
 struct ProjectSidebar: View {
+    let chat: ChatModel
+    let source: () -> String
     let root: URL?
     let file: URL?
     let groups: [FormulaGroup]
@@ -27,21 +29,13 @@ struct ProjectSidebar: View {
     @State private var showHidden = false
     @State private var revision = 0
     var body: some View {
-        VStack(spacing: 0) {
-            SlidingSwitch(selection: $tab, options: SidebarTab.options(readOnly: snapshot != nil)) { option in
-                switch option {
-                case .files:
-                    Image(systemName: "folder").accessibilityLabel("Project files").help("Project files")
-                case .formulas:
-                    Image(systemName: "function").accessibilityLabel("Formulas and snippets").help("Formulas and snippets")
-                case .history:
-                    BranchIcon().accessibilityLabel("Version History").help("Version History")
-                }
-            }
-            .font(.system(size: 16, weight: .light))
-            .padding(.horizontal, 12).padding(.vertical, 10)
+        HStack(spacing: 0) {
+            SidebarRail(tab: $tab, readOnly: snapshot != nil)
+            Divider()
             ZStack {
-                if tab == .history {
+                if tab == .agent && snapshot == nil {
+                    AgentPanel(chat: chat, source: source, insert: insert)
+                } else if tab == .history {
                     if let root {
                         GitSidebar(repository: GitRepository(root: root), filter: $filter,
                                    selected: snapshot?.commit, open: openVersion).id(root)
@@ -70,6 +64,7 @@ struct ProjectSidebar: View {
             .clipped()
             .animation(.easeInOut(duration: reduceMotion ? 0.12 : 0.2), value: tab)
         }
+        .onChange(of: chat.revision) { revision += 1 }
         .background(Color.panelBackground.mix(with: .primary, by: 0.04))
     }
 

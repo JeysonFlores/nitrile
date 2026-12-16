@@ -9,6 +9,14 @@ enum LatexHighlight {
         .systemIndigo, .systemPink, .systemBlue, .secondaryLabelColor, .systemPurple
     ]
 
+    static func highlighted(_ source: String) -> AttributedString {
+        let result = NSMutableAttributedString(string: source)
+        colorize(source, range: NSRange(location: 0, length: result.length)) { range, color in
+            result.addAttribute(.foregroundColor, value: color, range: range)
+        }
+        return AttributedString(result)
+    }
+
     @MainActor
     static func apply(to view: NSTextView, edit: NSRange? = nil) {
         guard let layout = view.layoutManager else { return }
@@ -23,11 +31,16 @@ enum LatexHighlight {
         guard range.length > 0 else { return }
         // Temporary attributes never enter the .tex file or the undo stack.
         layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)
+        colorize(source, range: range) { range, color in
+            layout.addTemporaryAttribute(.foregroundColor, value: color, forCharacterRange: range)
+        }
+    }
+
+    private static func colorize(_ source: String, range: NSRange, apply: @escaping (NSRange, NSColor) -> Void) {
         tokens.enumerateMatches(in: source, range: range) { match, _, _ in
             guard let match else { return }
             for index in palette.indices where match.range(at: index + 1).location != NSNotFound {
-                layout.addTemporaryAttribute(.foregroundColor, value: palette[index],
-                                             forCharacterRange: match.range)
+                apply(match.range, palette[index])
                 break
             }
         }

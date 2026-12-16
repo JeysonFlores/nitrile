@@ -14,7 +14,7 @@ enum ConsoleTab: String, Codable, CaseIterable {
 }
 
 enum SidebarTab: CaseIterable {
-    case formulas, files, history
+    case files, formulas, history, agent
 
     static func options(readOnly: Bool) -> [Self] {
         readOnly ? [.files, .history] : allCases
@@ -25,9 +25,14 @@ struct WorkspaceLayout: Codable, Equatable {
     var sidebar = true
     var files = false
     private var showingHistory: Bool?
+    private var showingAgent: Bool?
     var sidebarTab: SidebarTab {
-        get { showingHistory == true ? .history : (files ? .files : .formulas) }
+        get {
+            if showingAgent == true { return .agent }
+            return showingHistory == true ? .history : (files ? .files : .formulas)
+        }
         set {
+            showingAgent = newValue == .agent
             showingHistory = newValue == .history
             files = newValue == .files
         }

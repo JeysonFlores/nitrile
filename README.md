@@ -83,7 +83,15 @@ The extensionless `Nitrile` file gains an optional `agent` object. Links are cre
 }
 ```
 
-Only IDs go into the project. Completed messages may contain sensitive material and are cached locally in `~/Library/Application Support/Nitrile/Conversations/`. Reopening restores the most recently cached conversation. Sending resumes the selected CLI session without resending the transcript. A moved project or another machine may lack the display cache or CLI session. **Reload Chat** rereads the link. **New Chat** removes that provider’s project link and local display cache. The CLI may retain its own history.
+The `Nitrile` configuration stores only the conversation IDs. Project creation initializes an empty SQLite database at `.nitrile/cache.db` for all providers. Opening an older project creates the database if it is missing, even before the first chat. Messages and synchronization state are separated by provider and conversation ID. Nitrile imports existing linked JSON and SQLite caches from Application Support when it opens them at the original project path.
+
+Chat history may contain sensitive information. Nitrile adds cache and SQLite sidecar rules to `.nitrile/.gitignore`. Git ignores untracked cache files, but copying, archiving or syncing the whole folder can include the database. Exclude it when sharing a project without its chat history.
+
+The sidebar opens the latest 30 messages. Scroll to either end for another page, or choose **Jump to latest** when browsing older replies. The sidebar keeps up to 150 saved messages in view. This limit does not change the CLI’s context.
+
+When a linked Codex conversation opens, Nitrile displays cached messages immediately and checks the local Codex app server for updates in the background. This read-only check sends no prompt. It requires a matching project directory and a CLI supporting paged history. A complete sync rebuilds user and assistant bubbles from Codex messages, keeping progress and final replies separate. Tool output, reasoning and editor attachments are excluded from the display cache. If the history check fails, the existing cache remains available. Claude Code and Gemini use local display history.
+
+**Reload Chat** rereads the link and checks Codex history again. Sending resumes the selected CLI session without resending the transcript. Copying the hidden directory preserves cached messages, but the CLI session may be unavailable on another machine. **New Chat** removes the selected conversation’s link and cached messages while preserving other conversations. The CLI may retain its own history.
 
 Run the offline subprocess tests with
 

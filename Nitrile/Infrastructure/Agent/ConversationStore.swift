@@ -1,25 +1,78 @@
 import Foundation
 import CryptoKit
 
-// Only the session pointer belongs in the project. Keep the display cache local.
+// The project JSON holds provider links. All display history shares one hidden database.
 actor ConversationStore {
     static let shared = ConversationStore()
-    private let directory: URL
+    private let legacyDirectory: URL
 
-    init(directory: URL = URL.applicationSupportDirectory.appending(path: "Nitrile/Conversations")) {
-        self.directory = directory
+    init(legacyDirectory: URL = URL.applicationSupportDirectory.appending(path: "Nitrile/Conversations")) {
+        self.legacyDirectory = legacyDirectory
     }
 
     struct History {
         let provider: AgentProvider
         let id: String?
-        var messages: [ChatMessage] = []
+        var page = TranscriptPage()
     }
 
-    private func cache(_ root: URL, _ provider: AgentProvider, _ id: String) -> URL {
+    private func legacyCache(_ root: URL, _ provider: AgentProvider, _ id: String) -> URL {
         let identity = [root.standardizedFileURL.path, provider.rawValue, id].joined(separator: "\u{0}")
         let digest = SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
-        return directory.appendingPathComponent(digest + ".json")
+        return legacyDirectory.appendingPathComponent(digest + ".json")
+    }
+
+    nonisolated func prepare(_ root: URL) throws {
+        try TranscriptDatabase.prepare(at: databaseURL(root))
+    }
+
+    nonisolated func databaseURL(_ root: URL) throws -> URL {
+        let manager = FileManager.default
+        let directory = root.resolvingSymlinksInPath().appendingPathComponent(".nitrile", isDirectory: true)
+        if !manager.fileExists(atPath: directory.path) {
+            try manager.createDirectory(at: directory, withIntermediateDirectories: false,
+                                        attributes: [.posixPermissions: 0o700])
+        }
+        let info = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard info.isDirectory == true, info.isSymbolicLink != true else {
+            throw AgentError(String(localized: "The project’s .nitrile path must be a directory inside the project."))
+        }
+
+        let ignore = directory.appendingPathComponent(".gitignore")
+        let rules = "/cache.db\n/cache.db-*\n"
+        if !manager.fileExists(atPath: ignore.path) {
+            try Data((rules + "/.gitignore\n").utf8).write(to: ignore, options: .withoutOverwriting)
+        } else {
+            let attributes = try ignore.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            guard attributes.isRegularFile == true, attributes.isSymbolicLink != true else {
+                throw CocoaError(.fileWriteNoPermission)
+            }
+            let existing = try Data(contentsOf: ignore)
+            if existing.range(of: Data(rules.utf8)) == nil {
+                let handle = try FileHandle(forWritingTo: ignore)
+                defer { try? handle.close() }
+                try handle.seekToEnd()
+                try handle.write(contentsOf: Data(("\n" + rules).utf8))
+            }
+        }
+        return directory.appendingPathComponent("cache.db")
+    }
+
+    private func database(_ root: URL, _ provider: AgentProvider, _ id: String) throws -> TranscriptDatabase {
+        let db = try TranscriptDatabase(databaseURL(root), provider: provider, id: id)
+        let json = legacyCache(root, provider, id)
+        let sqlite = json.deletingPathExtension().appendingPathExtension("sqlite")
+        let manager = FileManager.default
+        let source = manager.fileExists(atPath: sqlite.path) ? sqlite : json
+        if manager.fileExists(atPath: source.path), try db.migrate(from: source) {
+            try? manager.removeItem(at: source)
+        }
+        return db
+    }
+
+    func page(_ root: URL, provider: AgentProvider, id: String, before: Int? = nil,
+              after: Int? = nil, limit: Int = TranscriptPage.size) throws -> TranscriptPage {
+        try database(root, provider, id).page(before: before, after: after, limit: limit)
     }
 
     private func project(_ root: URL) throws -> [String: Any] {
@@ -40,15 +93,17 @@ actor ConversationStore {
         for choice in provider.map({ [$0] }) ?? AgentProvider.allCases {
             guard let record = agents[choice.rawValue] as? [String: Any],
                   let id = record["conversation_id"] as? String, !id.isEmpty else { continue }
-            let path = cache(root, choice, id)
-            let modified = (try? path.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            let modified = try database(root, choice, id).modified()
             if selected.id == nil || modified > latest {
                 latest = modified
                 selected = History(provider: choice, id: id)
             }
         }
-        if let id = selected.id, let data = try? Data(contentsOf: cache(root, selected.provider, id)) {
-            selected.messages = (try? JSONDecoder().decode([ChatMessage].self, from: data)) ?? []
+        if let id = selected.id {
+            selected.page = try page(root, provider: selected.provider, id: id)
+        } else if provider == nil {
+            // Projects created before the cache existed may have no session links.
+            try prepare(root)
         }
         return selected
     }
@@ -70,16 +125,16 @@ actor ConversationStore {
                 json["agent"] = agents
                 let data = try JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys])
                 try data.write(to: url, options: .atomic)
-                if id == nil, let previous { try? FileManager.default.removeItem(at: cache(root, provider, previous)) }
+                if id == nil, let previous {
+                    try database(root, provider, previous).remove()
+                }
             } catch { failure = error }
         }
         if let coordination { throw coordination }
         if let failure { throw failure }
     }
 
-    func save(_ root: URL, provider: AgentProvider, id: String, messages: [ChatMessage]) throws {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
-                                                attributes: [.posixPermissions: 0o700])
-        try JSONEncoder().encode(messages).write(to: cache(root, provider, id), options: .atomic)
+    func append(_ root: URL, provider: AgentProvider, id: String, messages: [ChatMessage]) throws {
+        try database(root, provider, id).append(messages)
     }
 }

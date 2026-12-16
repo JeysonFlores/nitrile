@@ -4,6 +4,7 @@ struct FormulaPicker: View {
     let project: ProjectRequest
     let complete: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var creating = false
     @State private var selected = Set(ProjectConfig.all.map(\.id))
     @State private var expanded = Set(Builtins.groups.map(\.id))
 
@@ -49,15 +50,27 @@ struct FormulaPicker: View {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(project.new ? String(localized: "Create Project") : String(localized: "Open Project")) {
-                    do {
-                        try ProjectConfig(selected: selected).create(at: project.root, new: project.new)
-                        complete()
-                    } catch {
-                        NSAlert(error: error).runModal()
+                    guard !creating else { return }
+                    creating = true
+                    let config = ProjectConfig(selected: selected)
+                    let root = project.root
+                    let new = project.new
+                    Task { @MainActor in
+                        defer { creating = false }
+                        do {
+                            try await Task.detached(priority: .userInitiated) {
+                                try config.create(at: root, new: new)
+                            }.value
+                            complete()
+                        } catch {
+                            NSAlert(error: error).runModal()
+                        }
                     }
                 }.keyboardShortcut(.defaultAction)
             }
         }.padding(24).frame(width: 530, height: 540)
+        .disabled(creating)
+        .interactiveDismissDisabled(creating)
     }
 
     private func membership(_ id: String, in values: Binding<Set<String>>) -> Binding<Bool> {

@@ -4,6 +4,14 @@ import Observation
 @MainActor @Observable
 final class ChatModel {
     private let launch: @MainActor (AgentProvider, URL, String?) throws -> AgentProcess
+    private let codex: CodexHistory?
+    @ObservationIgnored private var sync: Task<Void, Never>?
+    private var firstPosition = 0
+    private(set) var hasNewer = false
+    private(set) var paging = false
+    private(set) var syncing = false
+    var hasOlder: Bool { firstPosition > 0 }
+    private(set) var jumpToEnd = 0
     private let store: ConversationStore
     private var process: AgentProcess?
     private var listener: Task<Void, Never>?
@@ -11,7 +19,7 @@ final class ChatModel {
     @ObservationIgnored private var watchdog: Task<Void, Never>?
     @ObservationIgnored private var lastProgress = ContinuousClock.now
     private var generation = UUID()
-    private var startsMessage = true
+    private(set) var streamingID: UUID?
     private var sentAttachment: String?
     private var root: URL?
     private(set) var provider = AgentProvider.codex
@@ -26,10 +34,12 @@ final class ChatModel {
     var draft = ""
     var attachment: String?
 
-    init(store: ConversationStore = .shared, inactivityTimeout: Duration = .seconds(120),
+    init(store: ConversationStore = .shared, codex: CodexHistory? = CodexHistory(),
+         inactivityTimeout: Duration = .seconds(120),
          launch: @escaping @MainActor (AgentProvider, URL, String?) throws -> AgentProcess = {
              try AgentProcess(provider: $0, root: $1, session: $2)
          }) {
+        self.codex = codex
         self.inactivityTimeout = inactivityTimeout
         self.store = store
         self.launch = launch
@@ -40,7 +50,7 @@ final class ChatModel {
         root = directory
         provider = choice ?? .codex
         session = nil
-        messages = []
+        install(TranscriptPage())
         failure = nil
         draft = ""
         attachment = nil
@@ -55,13 +65,87 @@ final class ChatModel {
                 guard let self, generation == self.generation else { return }
                 self.provider = history.provider
                 self.session = history.id
-                self.messages = history.messages
+                self.install(history.page)
+                self.synchronize()
                 self.ready = true
             } catch {
                 guard self?.generation == generation else { return }
-                self?.failure = String(localized: "Open a folder with a valid Nitrile project file to use Agent.")
+                self?.failure = error.localizedDescription
             }
         }
+    }
+
+    private func install(_ page: TranscriptPage) {
+        messages = page.messages
+        firstPosition = page.start
+        hasNewer = page.newer
+        jumpToEnd += 1
+    }
+
+    private func synchronize() {
+        guard let codex, provider == .codex, let root, let session else { return }
+        syncing = true
+        sync = Task { [weak self, generation, store] in
+            defer {
+                if self?.generation == generation, !Task.isCancelled { self?.syncing = false }
+            }
+            do {
+                let path = try store.databaseURL(root)
+                let changed = try await codex.synchronize(root: root, id: session, database: path) { [weak self] latest in
+                    await self?.preview(latest, token: generation)
+                }
+                guard changed, let self, generation == self.generation, !Task.isCancelled else { return }
+                let page = try await store.page(root, provider: .codex, id: session,
+                                                limit: max(messages.count, TranscriptPage.size))
+                guard generation == self.generation, !Task.isCancelled, !busy, !paging else { return }
+                if !hasNewer { install(page) }
+            } catch {
+                // Offline, incompatible CLI or missing session. Local history stays usable.
+                guard let self, !Task.isCancelled, generation == self.generation, messages.isEmpty else { return }
+                failure = String(localized: "Codex history unavailable. Reload Chat to retry or send a message to resume.")
+            }
+        }
+    }
+
+    private func preview(_ latest: [ChatMessage], token: UUID) {
+        guard generation == token, !Task.isCancelled, messages.isEmpty, !busy else { return }
+        install(TranscriptPage(messages: latest, total: latest.count))
+    }
+
+    enum Direction { case older, newer, latest }
+
+    func load(_ direction: Direction) async {
+        guard let root, let session, ready, !busy, !paging else { return }
+        guard direction != .older || hasOlder, direction != .newer || hasNewer else { return }
+        cancelSync()
+        let token = generation
+        paging = true
+        defer { if token == generation { paging = false } }
+        do {
+            let page = try await store.page(root, provider: provider, id: session,
+                                            before: direction == .older ? firstPosition : nil,
+                                            after: direction == .newer ? firstPosition + messages.count : nil)
+            guard token == generation else { return }
+            switch direction {
+            case .latest: install(page)
+            case .older:
+                messages = Array((page.messages + messages).prefix(TranscriptPage.window))
+                firstPosition = page.start
+                hasNewer = firstPosition + messages.count < page.total
+            case .newer:
+                messages = Array((messages + page.messages).suffix(TranscriptPage.window))
+                firstPosition = page.end - messages.count
+                hasNewer = page.newer
+            }
+        } catch {
+            if token == generation { failure = String(localized: "Could not load more messages.") }
+        }
+    }
+
+    private func cancelSync() {
+        sync?.cancel()
+        sync = nil
+        syncing = false
     }
 
     private func checkSavedDocuments(_ root: URL) throws {
@@ -106,7 +190,16 @@ final class ChatModel {
 
     func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let root, ready, !busy, !text.isEmpty else { return }
+        guard let root, ready, !busy, !paging, !text.isEmpty else { return }
+        cancelSync()
+        if hasNewer {
+            Task { [weak self, generation] in
+                await self?.load(.latest)
+                guard let self, generation == self.generation, !hasNewer else { return }
+                send()
+            }
+            return
+        }
         failure = nil
         do {
             try checkSavedDocuments(root)
@@ -127,7 +220,7 @@ final class ChatModel {
                     }
                 }
             }
-            startsMessage = true
+            streamingID = nil
             busy = true
             watchProgress()
             activity = String(localized: "Working…")
@@ -173,13 +266,13 @@ final class ChatModel {
                 session = id
             }
         case .messageBoundary:
-            startsMessage = true
+            streamingID = nil
         case .delta(let text):
             guard !text.isEmpty else { return }
             // Wait for visible text so tool and reasoning events never create empty bubbles.
-            if startsMessage {
+            if streamingID == nil {
                 messages.append(ChatMessage(assistant: true, text: text))
-                startsMessage = false
+                streamingID = messages.last?.id
             } else {
                 messages[messages.count - 1].text += text
             }
@@ -188,14 +281,19 @@ final class ChatModel {
             watchdog?.cancel()
             permission = detail
         case .complete:
-            if let session {
-                do { try await store.save(root, provider: provider, id: session, messages: messages) }
+            streamingID = nil
+            if let session, let start = messages.lastIndex(where: { !$0.assistant }) {
+                do { try await store.append(root, provider: provider, id: session, messages: Array(messages[start...])) }
                 catch {
                     guard token == generation else { return }
                     failure = String(localized: "Could not save local chat history. The CLI session is still linked.")
                 }
             }
             guard token == generation else { return }
+            if messages.count > TranscriptPage.window {
+                firstPosition += messages.count - TranscriptPage.window
+                messages.removeFirst(messages.count - TranscriptPage.window)
+            }
             sentAttachment = nil
             watchdog?.cancel()
             busy = false
@@ -212,6 +310,9 @@ final class ChatModel {
     }
 
     func stop() {
+        cancelSync()
+        paging = false
+        streamingID = nil
         watchdog?.cancel()
         generation = UUID()
         listener?.cancel()

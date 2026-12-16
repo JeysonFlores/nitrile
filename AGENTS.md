@@ -37,7 +37,7 @@ See `README.md` for user workflows, project JSON examples and setup. Paths in th
 - Reopen with a visible or minimized window or an open document brings up the single Welcome scene. Reopen during final window teardown can re-enter restoration. Closing the last window terminates the app.
 - Closing a window retains its active project. **Close Project** waits for native close approval, removes the root and opens Welcome. Cancel leaves state intact. Removing a recent row only forgets that entry. Never delete a folder from Welcome.
 - `projects.active` stores unique normalized paths, migrating `projects.last`. `projects.recent` is ordered and capped at ten. Keep these independent from `workspace.layout.v1`. The foreground workspace saves layout. Only the first restored window takes the saved screen-adjusted frame.
-- The project file is extensionless JSON named `Nitrile`. New projects get this file and a generated `main.tex`. Adding configuration to an existing folder must preserve its sources. Prefer top-level `main.tex`, then the first sorted LaTeX source, then an untitled document.
+- The project file is extensionless JSON named `Nitrile`. New projects get this file, a generated `main.tex` and an initialized `.nitrile/cache.db` with no placeholder conversations. Adding configuration to an existing folder must preserve its sources. Prefer top-level `main.tex`, then the first sorted LaTeX source, then an untitled document.
 
 ### Working copy, editor and console
 
@@ -54,9 +54,9 @@ See `README.md` for user workflows, project JSON examples and setup. Paths in th
 
 ### Agent
 
-- Keep one ChatModel per workspace. Spawn the CLI on explicit send in the project directory. Use argument arrays, JSON over pipes and CLI authentication. Never bypass approvals. Stop on provider, root or window changes. Hide Agent in history mode.
-- Preserve `agent.<provider>.conversation_id` and unrelated JSON keys. Keep transcripts in local Application Support. Resume by provider ID, never by the CLI's latest session. Respect unsaved buffers and use SourceSelection for explicit insertion.
-- Test with `Tests/Agent/fixture.py` in a temporary project. Avoid sending real prompts, accessing user sessions or logging credentials during tests.
+- Keep one ChatModel per workspace. Start interactive sessions only on explicit send in the project directory. Background Codex restoration uses a separate metadata and history reader outside the project. Check the thread ID and working directory before loading messages. Use argument arrays, JSON over pipes and CLI authentication. Never bypass approvals. Stop on provider, root or window changes. Hide Agent in history mode.
+- Preserve `agent.<provider>.conversation_id` and unrelated JSON keys. Use one paged SQLite database per project at `.nitrile/cache.db`. Scope reads, writes, sync markers and deletion by provider and conversation ID. Ignore database sidecars in Git. Read Application Support only for migration. Stage provider history before replacing the cache. Keep CLI parsing off the main actor and flush buffered text on message boundaries. Resume by provider ID, never by the CLI's latest session. Respect unsaved buffers and use SourceSelection for explicit insertion.
+- Test with `Tests/Agent/fixture.py` and `Tests/Agent/history.py` in a temporary project. Avoid sending real prompts, accessing user sessions or logging credentials during tests.
 
 ### Version history
 

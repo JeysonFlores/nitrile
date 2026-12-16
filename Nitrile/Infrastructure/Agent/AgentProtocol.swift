@@ -153,6 +153,7 @@ struct AgentProtocol {
                 options["approvalPolicy"] = "on-request"
                 options["sandbox"] = "workspace-write"
                 options["threadId"] = session
+                if session != nil { options["excludeTurns"] = true }
                 send(rpc(session == nil ? "thread/start" : "thread/resume", options, id: 2))
             } else {
                 let capabilities = result["agentCapabilities"] as? AgentJSON

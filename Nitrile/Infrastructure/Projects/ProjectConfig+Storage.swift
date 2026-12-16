@@ -12,15 +12,24 @@ extension ProjectConfig {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(self)
         let config = root.appendingPathComponent("Nitrile")
+        let source = root.appendingPathComponent("main.tex")
         if new { try manager.createDirectory(at: root, withIntermediateDirectories: false) }
-        try data.write(to: config, options: .withoutOverwriting)
-        if new {
-            do {
-                try Data(skeleton.utf8).write(to: root.appendingPathComponent("main.tex"), options: .withoutOverwriting)
-            } catch {
-                try? manager.removeItem(at: config)
-                throw error
+        var wroteConfig = false
+        var wroteSource = false
+        do {
+            try data.write(to: config, options: .withoutOverwriting)
+            wroteConfig = true
+            if new {
+                try Data(skeleton.utf8).write(to: source, options: .withoutOverwriting)
+                wroteSource = true
             }
+            try ConversationStore.shared.prepare(root)
+        } catch {
+            // A folder being adopted can already contain documents or a cache.
+            if wroteSource { try? manager.removeItem(at: source) }
+            if wroteConfig { try? manager.removeItem(at: config) }
+            if new { _ = rmdir(root.path) }
+            throw error
         }
     }
 

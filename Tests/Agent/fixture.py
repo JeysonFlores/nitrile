@@ -36,6 +36,8 @@ else:
         assert read()["method"] == "initialized"
     start = read()
     if provider == "codex":
+        if start["method"] == "thread/resume":
+            assert start["params"]["excludeTurns"] is True
         assert start["params"]["developerInstructions"] == instructions
     assert os.path.samefile(start["params"]["cwd"], ".")
     resumed = start["method"] in ("thread/resume", "session/load")
@@ -46,6 +48,12 @@ else:
 first = True
 while True:
     turn = read()
+    if provider == "codex" and turn["params"]["input"][0]["text"] == "burst":
+        for _ in range(1000):
+            send(method="item/agentMessage/delta", params={"itemId": "progress", "delta": "x"})
+        send(method="item/agentMessage/delta", params={"itemId": "final", "delta": "done"})
+        send(method="turn/completed", params={"turn": {"status": "completed"}})
+        continue
     if "pause" in json.dumps(turn):
         read()
         continue

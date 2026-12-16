@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 
 @MainActor func wait(_ chat: ChatModel, until done: () -> Bool) async throws {
     for _ in 0..<500 {
@@ -37,9 +38,9 @@ import AppKit
     try Data("---\nname: nitrile-chat\n---\n".utf8).write(to: shadow)
     precondition((try? broken.instructions(for: "nitrile-chat")) == nil)
     try Data("---\nname: nitrile-chat\n---\nproject override".utf8).write(to: shadow)
-    let store = ConversationStore(directory: root.appendingPathComponent("display-cache"))
+    let store = ConversationStore(legacyDirectory: root.appendingPathComponent("display-cache"))
     func model(timeout: Duration = .seconds(10)) -> ChatModel {
-        ChatModel(store: store, inactivityTimeout: timeout) {
+        ChatModel(store: store, codex: nil, inactivityTimeout: timeout) {
             try AgentProcess(provider: $0, root: $1, session: $2, executableURL: fixture, skills: skills)
         }
     }
@@ -78,6 +79,24 @@ import AppKit
         reopened.stop()
         print(provider.title, "skill injection, separate streamed bubbles, permissions, cancellation and resume passed")
     }
+    let burst = try AgentProcess(provider: .codex, root: root, session: nil, executableURL: fixture, skills: skills)
+    burst.send("burst")
+    var deltas = 0
+    var bubbles = [String]()
+    var boundary = true
+    for try await event in burst.events {
+        if case .complete = event { break }
+        if case .messageBoundary = event { boundary = true }
+        if case .delta(let text) = event {
+            deltas += 1
+            if boundary { bubbles.append(""); boundary = false }
+            bubbles[bubbles.count - 1] += text
+        }
+    }
+    burst.close()
+    precondition(bubbles == [String(repeating: "x", count: 1000), "done"] && deltas < 100)
+    print("1,001 text fragments delivered in", deltas, "updates with both messages intact")
+
     let stalled = model(timeout: .seconds(1))
     stalled.open(root, provider: .codex)
     try await wait(stalled) { stalled.ready }
@@ -97,9 +116,146 @@ import AppKit
     }
     try await store.link(root, provider: .claude, previous: "test-claude", id: nil)
     let other = try await store.load(root, provider: .codex)
-    precondition(other.messages.count == 9)
+    precondition(other.page.messages.count == 9)
     let cleared = try await store.load(root, provider: .claude)
     precondition(cleared.id == nil)
     print("Legacy config, provider isolation and New Chat passed")
+    try await historyChecks(root: root, store: store)
+    try await projectCacheChecks(root: root, store: store)
 }
+
+@MainActor func historyChecks(root: URL, store: ConversationStore) async throws {
+    let fixture = root.appendingPathComponent("history.py")
+    try FileManager.default.copyItem(at: URL(fileURLWithPath: "Tests/Agent/history.py"), to: fixture)
+    let history = CodexHistory(executable: fixture)
+    let chat = ChatModel(store: store, codex: history)
+    chat.open(root, provider: .codex)
+    try await wait(chat) { chat.ready && !chat.syncing }
+    precondition(chat.messages.map(\.text) == ["Test", "Checking…", "Done", "Another", "Reply"])
+    precondition(chat.messages[0].attached)
+    let ids = chat.messages.map(\.id)
+    chat.reload()
+    try await wait(chat) { chat.ready && !chat.syncing }
+    precondition(chat.messages.map(\.id) == ids)
+
+    let broken = "interrupted"
+    let database = try store.databaseURL(root)
+    try await store.append(root, provider: .codex, id: broken, messages: chat.messages)
+    do {
+        _ = try await history.synchronize(root: root, id: broken, database: database)
+        preconditionFailure("Incomplete sync succeeded")
+    } catch {}
+    let intact = try await store.page(root, provider: .codex, id: broken)
+    precondition(intact.messages.map(\.id) == ids)
+    print("Paged Codex history, attachment filtering, bubble boundaries and interrupted sync passed")
+
+    let id = "gemini-legacy"
+    try await store.link(root, provider: .gemini, previous: "test-gemini", id: id)
+    let legacy = try oldCache(root, .gemini, id, "json")
+    let rows = (0..<10000).map { ChatMessage(assistant: $0 % 2 == 1, text: String($0)) }
+    try JSONEncoder().encode(rows).write(to: legacy)
+    let migrated = try await store.page(root, provider: .gemini, id: id)
+    precondition(migrated.total == 10000 && migrated.messages == Array(rows.suffix(30)))
+    precondition(!FileManager.default.fileExists(atPath: legacy.path))
+    let clock = ContinuousClock()
+    let time = try await clock.measure {
+        let cached = try await store.load(root, provider: .gemini)
+        precondition(cached.page.messages.count == 30)
+    }
+    print("10,000-message warm cache, latest 30 loaded in", time)
+    chat.open(root, provider: .gemini)
+    try await wait(chat) { chat.ready }
+    var seen = Set(chat.messages.map(\.id))
+    while chat.hasOlder {
+        let anchor = chat.messages.first!.id
+        await chat.load(.older)
+        precondition(chat.messages.count <= 150 && chat.messages.contains { $0.id == anchor })
+        for message in chat.messages { seen.insert(message.id) }
+    }
+    precondition(seen.count == rows.count && chat.messages.first?.text == "0")
+    while chat.hasNewer {
+        let anchor = chat.messages.last!.id
+        await chat.load(.newer)
+        precondition(chat.messages.count <= 150 && chat.messages.contains { $0.id == anchor })
+    }
+    precondition(chat.messages == Array(rows.suffix(150)))
+    await chat.load(.older)
+    await chat.load(.latest)
+    precondition(chat.messages == Array(rows.suffix(30)))
+    print("Legacy migration, full bidirectional paging and bounded window passed")
+}
+
+private func oldCache(_ root: URL, _ provider: AgentProvider, _ id: String, _ ext: String) throws -> URL {
+    let directory = root.appendingPathComponent("display-cache")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let identity = [root.standardizedFileURL.path, provider.rawValue, id].joined(separator: "\u{0}")
+    let digest = SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
+    return directory.appendingPathComponent(digest + "." + ext)
+}
+
+private func projectCacheChecks(root: URL, store: ConversationStore) async throws {
+    let manager = FileManager.default
+    let database = try store.databaseURL(root)
+    precondition(database.standardizedFileURL.path == root.appending(path: ".nitrile/cache.db").resolvingSymlinksInPath().path)
+    let id = "same-'id"
+    let row = ChatMessage(assistant: true, text: "Imported SQLite")
+    let old = try oldCache(root, .claude, id, "sqlite")
+    let blob = try JSONEncoder().encode(row).map { String(format: "%02x", $0) }.joined()
+    let sql = Process()
+    sql.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+    sql.arguments = [old.path, """
+        CREATE TABLE messages(position INTEGER PRIMARY KEY, body BLOB NOT NULL);
+        CREATE TABLE sync(updated INTEGER NOT NULL);
+        INSERT INTO messages VALUES (1, X'\(blob)');
+        """]
+    try sql.run()
+    sql.waitUntilExit()
+    precondition(sql.terminationStatus == 0)
+    let imported = try await store.page(root, provider: .claude, id: id)
+    precondition(imported.messages == [row] && !manager.fileExists(atPath: old.path))
+    let sync = try TranscriptDatabase(database, provider: .codex, id: id)
+    let started = try sync.beginSync(updated: 321)
+    precondition(started)
+    let reply = ChatMessage(assistant: true, text: "Codex")
+    try sync.stage([reply])
+    try await store.append(root, provider: .claude, id: id, messages: [reply])
+    let committed = try sync.finishSync(updated: 321)
+    precondition(committed)
+    let left = try await store.page(root, provider: .claude, id: id)
+    let right = try await store.page(root, provider: .codex, id: id)
+    precondition(left.messages == [row, reply] && right.messages == [reply])
+    let second = root.appendingPathComponent("Other")
+    try manager.createDirectory(at: second, withIntermediateDirectories: false)
+    let hidden = second.appendingPathComponent(".nitrile")
+    try manager.createDirectory(at: hidden, withIntermediateDirectories: false)
+    let rules = hidden.appendingPathComponent(".gitignore")
+    try Data("existing-rule".utf8).write(to: rules)
+    let empty = try await store.page(second, provider: .codex, id: id)
+    let preserved = try String(contentsOf: rules, encoding: .utf8)
+    precondition(preserved.hasPrefix("existing-rule\n") && preserved.contains("/cache.db\n"))
+    let git = Process()
+    git.currentDirectoryURL = second
+    git.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+    git.arguments = ["init", "-q"]
+    try git.run()
+    git.waitUntilExit()
+    let check = Process()
+    check.currentDirectoryURL = second
+    check.executableURL = git.executableURL
+    check.arguments = ["check-ignore", ".nitrile/cache.db", ".nitrile/cache.db-journal", ".nitrile/cache.db-wal"]
+    let output = Pipe()
+    check.standardOutput = output
+    try check.run()
+    check.waitUntilExit()
+    let ignored = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    precondition(ignored.split(separator: "\n").count == 3)
+    precondition(empty.messages.isEmpty)
+    let copy = root.appendingPathComponent("Moved")
+    try manager.createDirectory(at: copy, withIntermediateDirectories: false)
+    try manager.copyItem(at: database.deletingLastPathComponent(), to: copy.appendingPathComponent(".nitrile"))
+    let moved = try await store.page(copy, provider: .claude, id: id)
+    precondition(moved.messages == [row, reply])
+    print("Project-local SQLite, legacy database import, cross-provider sync and project isolation passed")
+}
+
 do { try await test() } catch { print(error.localizedDescription); exit(1) }

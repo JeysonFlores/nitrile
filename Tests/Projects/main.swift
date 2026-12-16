@@ -1,5 +1,22 @@
 import Foundation
 import CryptoKit
+import SQLite3
+
+// Open read-only so the test cannot create the database it is checking.
+func checkEmptyCache(_ root: URL) {
+    let path = root.appending(path: ".nitrile/cache.db")
+    var db: OpaquePointer?
+    defer { sqlite3_close(db) }
+    precondition(sqlite3_open_v2(path.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK)
+    for table in ["conversations", "messages"] {
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        precondition(sqlite3_prepare_v2(db, "SELECT count(*) FROM \(table)", -1, &statement, nil) == SQLITE_OK)
+        precondition(sqlite3_step(statement) == SQLITE_ROW && sqlite3_column_int(statement, 0) == 0)
+    }
+    precondition(FileManager.default.fileExists(atPath: root.appending(path: ".nitrile/.gitignore").path))
+}
+
 
 let manager = FileManager.default
 let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -43,6 +60,7 @@ for (symbol, command) in dirac {
 let selected = Set(items.filter { ["Cₙ", "[ ]"].contains($0.symbol) }.map(\.id))
 let config = ProjectConfig(selected: selected)
 try config.create(at: root, new: true)
+checkEmptyCache(root)
 let loaded = try ProjectConfig.read(root)
 precondition(loaded.groups.count == 1 && loaded.groups[0].items.count == 2)
 precondition(loaded.formulas.split(separator: "*").count == 2)
@@ -76,6 +94,23 @@ try manager.createDirectory(at: existing, withIntermediateDirectories: false)
 let file = existing.appendingPathComponent("notes.tex")
 try Data("unchanged".utf8).write(to: file)
 try ProjectConfig(selected: []).create(at: existing, new: false)
+checkEmptyCache(existing)
+try manager.removeItem(at: existing.appending(path: ".nitrile/cache.db"))
+_ = try await ConversationStore.shared.load(existing, provider: nil)
+checkEmptyCache(existing)
+
+let conflict = root.appendingPathComponent("conflict", isDirectory: true)
+try manager.createDirectory(at: conflict, withIntermediateDirectories: false)
+let occupied = conflict.appendingPathComponent(".nitrile")
+try Data("keep".utf8).write(to: occupied)
+do {
+    try config.create(at: conflict, new: false)
+    fatalError("Overwrote an existing .nitrile file")
+} catch {
+    let contents = try String(contentsOf: occupied, encoding: .utf8)
+    precondition(contents == "keep" && !manager.fileExists(atPath: conflict.appendingPathComponent("Nitrile").path))
+}
+print("Empty SQLite schema at creation, setup in existing folders, missing cache recovery and conflicts passed")
 let empty = try ProjectConfig.read(existing)
 let original = try String(contentsOf: file, encoding: .utf8)
 precondition(empty.groups.isEmpty && original == "unchanged")

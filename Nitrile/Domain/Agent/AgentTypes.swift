@@ -12,7 +12,7 @@ enum AgentProvider: String, CaseIterable, Codable {
     }
 }
 
-struct ChatMessage: Identifiable, Codable {
+struct ChatMessage: Identifiable, Codable, Equatable {
     var id = UUID()
     var date = Date()
     let assistant: Bool

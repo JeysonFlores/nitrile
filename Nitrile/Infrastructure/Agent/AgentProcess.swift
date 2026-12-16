@@ -5,20 +5,17 @@ final class AgentProcess {
     private let process = Process()
     private let input = Pipe()
     private let writer = DispatchQueue(label: "Nitrile.agent.stdin")
-    private var wire: AgentProtocol
+    private let driver: AgentDriver
     private let pipe = AsyncThrowingStream<AgentEvent, Error>.makeStream()
     var events: AsyncThrowingStream<AgentEvent, Error> { pipe.stream }
     private var reader: Task<Void, Never>?
 
     init(provider: AgentProvider, root: URL, session: String?, executableURL: URL? = nil,
          skills: SkillLoader = .bundled) throws {
-        wire = try AgentProtocol(provider: provider, root: root, session: session,
-                                 instructions: skills.instructions(for: "nitrile-chat"))
+        let wire = try AgentProtocol(provider: provider, root: root, session: session,
+                                     instructions: skills.instructions(for: "nitrile-chat"))
         var env = ProcessInfo.processInfo.environment
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let path = ["\(home)/.local/bin", "\(home)/.npm-global/bin", "\(home)/.bun/bin",
-                    "/opt/homebrew/bin", "/usr/local/bin"] + (env["PATH"] ?? "/usr/bin:/bin")
-            .split(separator: ":").map(String.init).filter { $0.hasPrefix("/") }
+        let path = AgentExecutable.searchPath
         let candidates = path.map { $0 + "/" + provider.rawValue }
         guard let executable = executableURL?.path ?? candidates.first(where: FileManager.default.isExecutableFile(atPath:)) else {
             throw AgentError(String(localized: "Install \(provider.title) and sign in from Terminal first."))
@@ -39,6 +36,7 @@ final class AgentProcess {
         process.standardOutput = output
         process.standardError = errors
         _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        driver = AgentDriver(wire: wire, handle: input.fileHandleForWriting, writer: writer, output: pipe.continuation)
         try process.run()
 
         let stdout = AgentPipe(output.fileHandleForReading)
@@ -51,55 +49,26 @@ final class AgentProcess {
             }
             return String(decoding: tail, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        reader = Task { [weak self, continuation = pipe.continuation] in
+        reader = Task.detached { [driver, continuation = pipe.continuation] in
             defer {
                 stdout.close()
                 stderr.close()
                 diagnostics.cancel()
             }
             do {
-                // A pipe read may contain multiple frames or only part of a UTF-8 character.
-                var pending = Data()
                 for await chunk in stdout.chunks {
-                    guard let self, !Task.isCancelled else { return }
-                    var start = chunk.startIndex
-                    for end in chunk.indices where chunk[end] == 10 {
-                        pending.append(chunk[start..<end])
-                        try self.receive(pending)
-                        pending.removeAll(keepingCapacity: true)
-                        start = end + 1
-                    }
-                    pending.append(chunk[start...])
+                    try Task.checkCancellation()
+                    try await driver.consume(chunk)
                 }
-                if !pending.isEmpty { try self?.receive(pending) }
+                try await driver.finish()
                 let reason = await diagnostics.value
                 throw AgentError(reason.isEmpty ? String(localized: "CLI exited. Check installation and sign-in.") : reason)
             } catch { continuation.finish(throwing: error) }
         }
     }
 
-    private func receive(_ line: Data) throws {
-        // Some launchers print a banner before the first protocol frame.
-        guard line.first(where: { $0 > 32 }) == 123,
-              let object = try JSONSerialization.jsonObject(with: line) as? AgentJSON else { return }
-        try wire.receive(object, send: { self.write($0) }, emit: { self.pipe.continuation.yield($0) })
-    }
-
-    func send(_ prompt: String) { write(wire.start(prompt)) }
-
-    func answer(_ allow: Bool) {
-        if let response = wire.answer(allow) { write(response) }
-    }
-
-    private func write(_ object: AgentJSON) {
-        writer.async { [handle = input.fileHandleForWriting, continuation = pipe.continuation] in
-            do {
-                var data = try JSONSerialization.data(withJSONObject: object)
-                data.append(10)
-                try handle.write(contentsOf: data)
-            } catch { continuation.finish(throwing: error) }
-        }
-    }
+    func send(_ prompt: String) { Task { [driver] in await driver.send(prompt) } }
+    func answer(_ allow: Bool) { Task { [driver] in await driver.answer(allow) } }
 
     func close() {
         reader?.cancel()
@@ -116,7 +85,7 @@ final class AgentProcess {
 
 // FileHandle.bytes can serialize unrelated blocking reads, including TexLab's idle
 // pipe. Dispatch only when this descriptor has data or reaches EOF.
-private final class AgentPipe: @unchecked Sendable {
+final class AgentPipe: @unchecked Sendable {
     private let source: DispatchSourceRead
     let chunks: AsyncStream<Data>
 
@@ -142,4 +111,93 @@ private final class AgentPipe: @unchecked Sendable {
 
     func close() { source.cancel() }
     deinit { close() }
+}
+
+enum AgentExecutable {
+    static var searchPath: [String] {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let path = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin"
+        return ["\(home)/.local/bin", "\(home)/.npm-global/bin", "\(home)/.bun/bin", "/opt/homebrew/bin", "/usr/local/bin"]
+            + path.split(separator: ":").map(String.init).filter { $0.hasPrefix("/") }
+    }
+}
+
+// Keep JSON framing, protocol decoding and high-frequency deltas off the UI actor.
+private actor AgentDriver {
+    private var wire: AgentProtocol
+    private let handle: FileHandle
+    private let writer: DispatchQueue
+    private let output: AsyncThrowingStream<AgentEvent, Error>.Continuation
+    private var pending = Data()
+    private var text = ""
+    private var flushTask: Task<Void, Never>?
+
+    init(wire: AgentProtocol, handle: FileHandle, writer: DispatchQueue,
+         output: AsyncThrowingStream<AgentEvent, Error>.Continuation) {
+        self.wire = wire
+        self.handle = handle
+        self.writer = writer
+        self.output = output
+    }
+
+    func consume(_ chunk: Data) throws {
+        var start = chunk.startIndex
+        while let end = chunk[start...].firstIndex(of: 10) {
+            pending.append(chunk[start..<end])
+            try receive()
+            start = end + 1
+        }
+        pending.append(chunk[start...])
+    }
+
+    private func receive() throws {
+        defer { pending.removeAll(keepingCapacity: true) }
+        // Some launchers print a banner before the first protocol frame.
+        guard pending.first(where: { $0 > 32 }) == 123,
+              let object = try JSONSerialization.jsonObject(with: pending) as? AgentJSON else { return }
+        try wire.receive(object, send: write, emit: publish)
+    }
+
+    private func publish(_ event: AgentEvent) {
+        if case .delta(let chunk) = event {
+            text += chunk
+            if flushTask == nil {
+                flushTask = Task { [weak self] in
+                    do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
+                    guard !Task.isCancelled else { return }
+                    await self?.flush()
+                }
+            }
+        } else {
+            flush()
+            output.yield(event)
+        }
+    }
+
+    private func flush() {
+        flushTask?.cancel()
+        flushTask = nil
+        if !text.isEmpty { output.yield(.delta(text)); text = "" }
+    }
+
+    func finish() throws {
+        if !pending.isEmpty { try receive() }
+        flush()
+    }
+
+    func send(_ prompt: String) { write(wire.start(prompt)) }
+
+    func answer(_ allow: Bool) {
+        if let response = wire.answer(allow) { write(response) }
+    }
+
+    private func write(_ object: AgentJSON) {
+        writer.async { [handle, continuation = output] in
+            do {
+                var data = try JSONSerialization.data(withJSONObject: object)
+                data.append(10)
+                try handle.write(contentsOf: data)
+            } catch { continuation.finish(throwing: error) }
+        }
+    }
 }

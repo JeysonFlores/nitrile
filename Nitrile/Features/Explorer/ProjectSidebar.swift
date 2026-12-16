@@ -39,6 +39,7 @@ struct ProjectSidebar: View {
                     if let root {
                         GitSidebar(repository: GitRepository(root: root), filter: $filter,
                                    selected: snapshot?.commit, open: openVersion).id(root)
+                            .padding(.top, 12)
                     } else {
                         Text("This directory doesn’t have version control.")
                             .foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
@@ -58,6 +59,7 @@ struct ProjectSidebar: View {
                     }
                 } else {
                     Library(insert: insert, query: $query, groups: groups)
+                        .padding(.top, 12)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

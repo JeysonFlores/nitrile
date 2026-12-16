@@ -2,6 +2,24 @@ import XCTest
 @testable import TexCompletion
 
 final class ClientTests: XCTestCase {
+    func testLiveDiagnostics() async throws {
+        let path = try XCTUnwrap(ProcessInfo.processInfo.environment["TEXLAB"])
+        let broken = "\\begin{itemize}\n\\end{enumerate}\n"
+        let fixed = "\\begin{itemize}\n\\end{itemize}\n"
+        let mark = expectation(description: "Mismatched environment reported")
+        let clear = expectation(description: "Corrected document cleared")
+        let client = Client(executable: URL(fileURLWithPath: path), file: nil) { text, issues in
+            if text == broken, let issue = issues.first, issue.line == 1, issue.start == 7,
+               !issue.warning, issue.message.contains("Mismatched") { mark.fulfill() }
+            if text == fixed && issues.isEmpty { clear.fulfill() }
+        }
+        try await client.synchronize(text: broken)
+        await fulfillment(of: [mark], timeout: 5)
+        try await client.synchronize(text: fixed)
+        await fulfillment(of: [clear], timeout: 5)
+        await client.stop()
+    }
+
     func testTexLab() async throws {
         let path = try XCTUnwrap(ProcessInfo.processInfo.environment["TEXLAB"])
         let client = Client(executable: URL(fileURLWithPath: path), file: nil)

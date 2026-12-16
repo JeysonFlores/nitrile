@@ -1,11 +1,26 @@
 import SwiftUI
 
+enum ConsoleTab: String, Codable, CaseIterable {
+    case terminal = "Terminal"
+    case log = "Build log"
+    case problems = "Problems"
+}
+
 struct WorkspaceLayout: Codable, Equatable {
     var sidebar = true
     var files = false
     var preview = true
     var console = true
+    // Keep the old key readable so upgrades preserve the rest of the layout.
     var terminal = true
+    private var showingProblems: Bool?
+    var tab: ConsoleTab {
+        get { showingProblems == true ? .problems : (terminal ? .terminal : .log) }
+        set {
+            terminal = newValue == .terminal
+            showingProblems = newValue == .problems
+        }
+    }
     var sidebarWidth: CGFloat = 210
     var editorFraction: CGFloat = 0.5
     var consoleHeight: CGFloat = 175

@@ -3,6 +3,7 @@ import Foundation
 struct BuildResult {
     let pdf: Data?
     let log: String
+    var problems: [Problem] = []
 }
 
 enum Compiler {
@@ -19,11 +20,12 @@ enum Compiler {
             return BuildResult(pdf: nil, log: "Install MacTeX or BasicTeX to use pdfLaTeX.")
         }
         var log = ""
+        var problems: [Problem] = []
         for pass in 1...2 {
             let task = Process()
             task.executableURL = URL(fileURLWithPath: engine)
             task.currentDirectoryURL = file?.deletingLastPathComponent() ?? folder
-            task.environment = ProcessInfo.processInfo.environment.merging(["PATH": path]) { _, new in new }
+            task.environment = ProcessInfo.processInfo.environment.merging(["PATH": path, "max_print_line": "10000"]) { _, new in new }
             task.arguments = ["-no-shell-escape", "-interaction=nonstopmode", "-file-line-error",
                               "-halt-on-error", "-output-directory=\(folder.path)", input.path]
             let pipe = Pipe()
@@ -35,9 +37,18 @@ enum Compiler {
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
             task.waitUntilExit()
             timeout.cancel()
-            log += "pdfLaTeX · Pass \(pass)\n" + String(decoding: data.suffix(100_000), as: UTF8.self)
-            if task.terminationStatus != 0 { return BuildResult(pdf: nil, log: log) }
+            let output = String(decoding: data, as: UTF8.self)
+            log += "pdfLaTeX · Pass \(pass)\n" + output.suffix(100_000)
+            // Ignore first-pass warnings that resolve on the second pass.
+            problems = CompilerDiagnostics.parse(output, input: input, file: file, source: source)
+            if task.terminationStatus != 0 {
+                if !problems.contains(where: { !$0.warning }) {
+                    let message = output.components(separatedBy: "\n").first { $0.hasPrefix("! ") }
+                    problems.append(Problem(file: file, message: message ?? "Compilation failed. See Build log."))
+                }
+                return BuildResult(pdf: nil, log: log, problems: problems)
+            }
         }
-        return BuildResult(pdf: try Data(contentsOf: folder.appendingPathComponent("document.pdf")), log: log)
+        return BuildResult(pdf: try Data(contentsOf: folder.appendingPathComponent("document.pdf")), log: log, problems: problems)
     }
 }

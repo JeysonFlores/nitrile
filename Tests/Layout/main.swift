@@ -13,6 +13,10 @@ layout.editorFraction = 0.57
 layout.windowFrame = CGRect(x: -1550, y: 100, width: 1250, height: 810)
 layout.save(to: defaults)
 precondition(WorkspaceLayout.load(from: defaults) == layout)
+precondition(WorkspaceLayout.load(from: defaults).tab == .log)
+layout.tab = .problems
+layout.save(to: defaults)
+precondition(WorkspaceLayout.load(from: defaults).tab == .problems)
 let left = CGRect(x: -1600, y: 0, width: 1600, height: 1000)
 let main = CGRect(x: 0, y: 0, width: 1200, height: 800)
 precondition(layout.frame(on: [main, left]) == layout.windowFrame)

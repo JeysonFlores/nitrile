@@ -194,42 +194,39 @@ struct AssetPreview: NSViewRepresentable {
     func updateNSView(_ view: QLPreviewView, context: Context) {}
 }
 
-struct SlidingSwitch<First: View, Second: View>: View {
-    @Binding var selection: Bool
-    let firstValue: Bool
+struct SlidingSwitch<Option: Hashable, Segment: View>: View {
+    @Binding var selection: Option
+    let options: [Option]
     let width: CGFloat
-    @ViewBuilder let first: () -> First
-    @ViewBuilder let second: () -> Second
+    @ViewBuilder let label: (Option) -> Segment
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var direction
     private let spacing: CGFloat = 2
 
     var body: some View {
         HStack(spacing: spacing) {
-            segment(firstValue, label: first)
-            segment(!firstValue, label: second)
+            ForEach(options, id: \.self) { value in
+                Button { selection = value } label: {
+                    label(value)
+                        .frame(width: width, height: 24)
+                        .foregroundStyle(selection == value ? Color.white : Color.secondary)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selection == value ? .isSelected : [])
+            }
         }
         .background {
-            let onLeft = (selection == firstValue) == (direction == .leftToRight)
+            let index = CGFloat(options.firstIndex(of: selection) ?? 0)
+            let distance = (index - CGFloat(options.count - 1) / 2) * (width + spacing)
             RoundedRectangle(cornerRadius: 6)
                 .fill(Color.accentColor)
                 .frame(width: width)
-                .offset(x: (onLeft ? -1 : 1) * (width + spacing) / 2)
+                .offset(x: direction == .leftToRight ? distance : -distance)
                 .allowsHitTesting(false)
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: selection)
         .padding(3)
         .background(.quaternary, in: RoundedRectangle(cornerRadius: 9))
-    }
-
-    private func segment<Label: View>(_ value: Bool, label: () -> Label) -> some View {
-        Button { selection = value } label: {
-            label()
-                .frame(width: width, height: 24)
-                .foregroundStyle(selection == value ? Color.white : Color.secondary)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selection == value ? .isSelected : [])
     }
 }

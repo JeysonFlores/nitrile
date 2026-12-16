@@ -7,6 +7,10 @@ public final class CompletionController {
     private var client: Client?
     private var file: URL?
     private var request: Task<Void, Never>?
+    private var synchronization: Task<Void, Never>?
+    private var lastText: String?
+    private var generation = UUID()
+    public var diagnostics: (([LiveDiagnostic]) -> Void)?
     private weak var editor: NSTextView?
     private var caret: Int?
     private var items: [Suggestion] = []
@@ -26,7 +30,42 @@ public final class CompletionController {
         file = url
     }
 
+    private func connection() -> Client {
+        if let client { return client }
+        let session = generation
+        let connection = Client(executable: executable, file: file) { [weak self] text, issues in
+            Task { @MainActor in
+                guard let self, self.generation == session, self.lastText == text else { return }
+                self.diagnostics?(issues)
+            }
+        }
+        client = connection
+        return connection
+    }
+
+    public func synchronize(_ text: String) {
+        guard lastText != text else { return }
+        lastText = text
+        synchronization?.cancel()
+        let client = connection()
+        let previous = request
+        synchronization = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(300))
+                await previous?.value
+                try Task.checkCancellation()
+                try await client.synchronize(text: text)
+            } catch {
+                if !Task.isCancelled { self?.stop() }
+            }
+        }
+    }
+
     public func stop() {
+        synchronization?.cancel()
+        synchronization = nil
+        lastText = nil
+        generation = UUID()
         dismiss()
         if let client { Task { await client.stop() } }
         client = nil
@@ -49,6 +88,7 @@ public final class CompletionController {
 
     public func changed(_ view: NSTextView, manual: Bool = false) {
         dismiss()
+        synchronize(view.string)
         guard !applying, !view.hasMarkedText(), view.selectedRange().length == 0,
               view.window?.firstResponder === view else { return }
         let index = view.selectedRange().location
@@ -61,8 +101,7 @@ public final class CompletionController {
         caret = index
         let previous = request
         let snapshot = view.string
-        let client = client ?? Client(executable: executable, file: file)
-        self.client = client
+        let client = connection()
         request = Task { [weak self, weak view] in
             do {
                 // Even a cancelled debounce must wait for its predecessor.

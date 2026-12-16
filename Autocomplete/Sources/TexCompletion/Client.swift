@@ -4,6 +4,14 @@ import LanguageServerProtocol
 import JSONRPC
 import ProcessEnv
 
+public struct LiveDiagnostic: Sendable {
+    public let line: Int
+    public let start: Int
+    public let end: Int?
+    public let message: String
+    public let warning: Bool
+}
+
 struct Suggestion: Sendable {
     let label: String
     let text: String
@@ -11,18 +19,22 @@ struct Suggestion: Sendable {
     let isCommand: Bool
 }
 
-// One lazily started server per open source editor. The controller serializes
-// requests so a didChange can never overtake didOpen or another completion.
+// One server per open source editor.
 actor Client {
     private let executable: URL
     private let file: URL
     private var process: Process?
     private var server: InitializingServer?
     private var events: Task<Void, Never>?
+    private var pendingWrite: Task<Void, Error>?
     private var version = 0
     private var stopped = false
+    private var snapshot: String?
+    private let report: @Sendable (String, [LiveDiagnostic]) -> Void
 
-    init(executable: URL, file: URL?) {
+    init(executable: URL, file: URL?,
+         report: @escaping @Sendable (String, [LiveDiagnostic]) -> Void = { _, _ in }) {
+        self.report = report
         self.executable = executable
         self.file = file ?? FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString).appendingPathComponent("Untitled.tex")
@@ -44,18 +56,54 @@ actor Client {
                              initializationOptions: nil, capabilities: ClientCapabilities(workspace: nil, textDocument: nil, window: nil, general: nil, experimental: nil),
                              trace: nil, workspaceFolders: nil)
         }
-        // Drain diagnostic notifications even though this feature only displays completions.
         events?.cancel()
         let stream = server.eventSequence
-        events = Task { for await _ in stream {} }
+        events = Task { [weak self] in
+            for await event in stream {
+                guard !Task.isCancelled else { return }
+                if case .notification(.textDocumentPublishDiagnostics(let params)) = event {
+                    await self?.receive(params)
+                }
+            }
+        }
         self.server = server
         version = 0
+        snapshot = nil
         return server
     }
 
-    func suggestions(text: String, caret: Int) async throws -> [Suggestion] {
-        guard !stopped, !Task.isCancelled, caret >= 0, caret <= text.utf16.count else { return [] }
+    private func receive(_ params: PublishDiagnosticsParams) {
+        guard !stopped, let snapshot,
+              URL(string: params.uri)?.standardizedFileURL == file.standardizedFileURL,
+              params.version == nil || params.version == version else { return }
+        let issues = params.diagnostics.compactMap { diagnostic -> LiveDiagnostic? in
+            guard diagnostic.severity != .hint, diagnostic.severity != .information else { return nil }
+            let start = diagnostic.range.start, end = diagnostic.range.end
+            return LiveDiagnostic(line: start.line + 1, start: start.character,
+                                  end: start.line == end.line ? end.character : nil,
+                                  message: diagnostic.message, warning: diagnostic.severity == .warning)
+        }
+        report(snapshot, issues)
+    }
+
+    func synchronize(text: String) async throws {
+        guard !stopped, !Task.isCancelled else { return }
+        // Actor methods are reentrant at await points. Let each write finish,
+        // even when the keystroke that started the handshake gets superseded.
+        let previous = pendingWrite
+        let write = Task {
+            try await previous?.value
+            try await self.sendDocument(text)
+        }
+        pendingWrite = write
+        try await write.value
+    }
+
+    private func sendDocument(_ text: String) async throws {
+        guard !stopped else { return }
         let server = try start()
+        guard snapshot != text else { return }
+        snapshot = text
         let uri = file.absoluteString
         // TexLab needs a token boundary after an unfinished command at EOF.
         let source = text.hasSuffix("\n") ? text : text + "\n"
@@ -67,7 +115,14 @@ actor Client {
             let change = TextDocumentContentChangeEvent(range: nil, rangeLength: nil, text: source)
             try await server.textDocumentDidChange(.init(uri: uri, version: version, contentChange: change))
         }
+    }
+
+    func suggestions(text: String, caret: Int) async throws -> [Suggestion] {
+        guard !stopped, !Task.isCancelled, caret >= 0, caret <= text.utf16.count else { return [] }
+        try await synchronize(text: text)
         try Task.checkCancellation()
+        guard let server, snapshot == text else { return [] }
+        let uri = file.absoluteString
         let prefix = text.utf16.prefix(caret)
         let line = prefix.reduce(0) { $1 == 10 ? $0 + 1 : $0 }
         let column = prefix.reversed().prefix(while: { $0 != 10 }).count

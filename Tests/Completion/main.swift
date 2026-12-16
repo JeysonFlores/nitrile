@@ -7,8 +7,9 @@ MainActor.assumeIsolated {
                           styleMask: [.titled], backing: .buffered, defer: false)
     let selection = SourceSelection()
     var text = ""
+    var problems: [Problem] = []
     let host = NSHostingView(rootView: SourceEditor(
-        text: Binding(get: { text }, set: { text = $0 }), selection: selection))
+        text: Binding(get: { text }, set: { text = $0 }), selection: selection, live: { problems = $0 }))
     window.contentView = host
     window.makeKeyAndOrderFront(nil)
     app.activate(ignoringOtherApps: true)
@@ -53,6 +54,16 @@ MainActor.assumeIsolated {
         view.doCommand(by: #selector(NSResponder.insertTab(_:)))
         precondition(text == "\\begin{}", "Expected exact command completion, got \(text)")
         precondition(view.selectedRange() == NSRange(location: 7, length: 0))
+        for (name, invalid) in [("enumerate", true), ("itemize", false)] {
+            let input = "\\begin{itemize}\n\\end{\(name)}\n"
+            view.insertText(input, replacementRange: NSRange(location: 0, length: text.utf16.count))
+            let limit = Date(timeIntervalSinceNow: 5)
+            while problems.isEmpty == invalid && Date() < limit {
+                RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+            }
+            precondition(problems.isEmpty != invalid, "Live reports did not update")
+        }
+        print("Live diagnostics reported and cleared")
         print("Exact matches, Tab, Return, cursor placement, existing braces and undo passed")
     }
     window.contentView = nil

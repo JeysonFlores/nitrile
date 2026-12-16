@@ -14,12 +14,10 @@ struct ProjectSidebar: View {
     @State private var revision = 0
     var body: some View {
         VStack(spacing: 0) {
-            SlidingSwitch(selection: $files, firstValue: false, width: 50) {
-                Image(systemName: "function")
-                    .accessibilityLabel("Formulas and snippets").help("Formulas and snippets")
-            } second: {
-                Image(systemName: "folder")
-                    .accessibilityLabel("Project files").help("Project files")
+            SlidingSwitch(selection: $files, options: [false, true], width: 50) { files in
+                let title = files ? "Project files" : "Formulas and snippets"
+                Image(systemName: files ? "folder" : "function")
+                    .accessibilityLabel(title).help(title)
             }
             .frame(height: 42)
             Divider()

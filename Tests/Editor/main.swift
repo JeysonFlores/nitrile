@@ -18,7 +18,14 @@ MainActor.assumeIsolated {
     for mode in [NSAppearance.Name.aqua, .darkAqua] {
         window.appearance = NSAppearance(named: mode)
         settle()
-        let view = selection.view!
+        let view = selection.view as! SourceTextView
+        precondition(view.enclosingScrollView?.verticalRulerView is LineRuler)
+        let problem = Problem(line: 2, start: 1, end: 2, message: "Test")
+        view.updateMarks([problem])
+        view.jump(to: problem)
+        precondition((source as NSString).substring(with: view.selectedRange()) == "x")
+        precondition(view.marks.count == 1)
+        view.updateMarks([])
         func color(_ token: String) -> NSColor? {
             let index = (source as NSString).range(of: token).location
             return view.layoutManager?.temporaryAttribute(.foregroundColor, atCharacterIndex: index,

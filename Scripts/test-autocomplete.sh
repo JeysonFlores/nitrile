@@ -13,7 +13,7 @@ testapp="$work/EditorTest.app"
 mkdir -p "$testapp/Contents/MacOS" "$testapp/Contents/Helpers"
 cp "$TEXLAB" "$testapp/Contents/Helpers/"
 swiftc -D NITRILE_AUTOCOMPLETE -I "$lib" -L "$lib" -lTexCompletion \
-    Nitrile/SourceEditor.swift Tests/Completion/main.swift -o "$testapp/Contents/MacOS/Test"
+    Nitrile/Diagnostics.swift Nitrile/EditorMarks.swift Nitrile/SourceEditor.swift Tests/Completion/main.swift -o "$testapp/Contents/MacOS/Test"
 "$testapp/Contents/MacOS/Test"
 rm "$testapp/Contents/Helpers/texlab"
 "$testapp/Contents/MacOS/Test" --missing

@@ -80,6 +80,9 @@ struct Workspace: View {
     @State private var asset: URL?
     @State private var switching = false
     @State private var generation = UUID()
+    @State private var buildIssues: [Problem] = []
+    @State private var liveIssues: [Problem] = []
+    private var issues: [Problem] { Problem.merge(build: buildIssues, live: liveIssues) }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -152,6 +155,14 @@ struct Workspace: View {
             }
             .sharedBackgroundVisibility(.hidden)
         }
+        .onChange(of: document.source) {
+            buildIssues = []
+            liveIssues = []
+        }
+        .onChange(of: file) {
+            buildIssues = []
+            liveIssues = []
+        }
         .onAppear {
             if !started {
                 started = true
@@ -181,7 +192,8 @@ struct Workspace: View {
                 }
             }.padding(.horizontal).frame(height: 42)
             Divider()
-            SourceEditor(text: $document.source, selection: selection, file: file)
+            SourceEditor(text: $document.source, selection: selection, file: file,
+                         issues: issues, live: { liveIssues = $0 })
                 .disabled(switching || asset != nil)
                 .background(Color.panelBackground)
                 .overlay {
@@ -234,13 +246,15 @@ struct Workspace: View {
     var panel: some View {
         VStack(spacing: 0) {
             HStack {
-                SlidingSwitch(selection: $layout.terminal, firstValue: true, width: 74) {
-                    Text("Terminal")
-                } second: {
-                    Text("Build log")
+                SlidingSwitch(selection: $layout.tab, options: ConsoleTab.allCases, width: 96) { tab in
+                    if tab == .problems && !issues.isEmpty {
+                        Text("Problems (\(issues.count))").lineLimit(1).minimumScaleFactor(0.8)
+                    } else {
+                        Text(tab.rawValue)
+                    }
                 }
                 Spacer()
-                if layout.terminal {
+                if layout.tab == .terminal {
                     Button { session = UUID() } label: {
                         Image(systemName: "arrow.clockwise").frame(width: 24, height: 24)
                     }
@@ -258,15 +272,16 @@ struct Workspace: View {
             .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36)
             Color.clear.overlay {
                 Shell(directory: file?.deletingLastPathComponent()).id(session)
-                    .opacity(layout.terminal ? 1 : 0).allowsHitTesting(layout.terminal)
-                if !layout.terminal {
-                    ScrollView {
-                        Text(log).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(10)
-                    }
+                    .opacity(layout.tab == .terminal ? 1 : 0)
+                    .allowsHitTesting(layout.tab == .terminal)
+                    .accessibilityHidden(layout.tab != .terminal)
+                if layout.tab == .log {
+                    BuildLog(log: log, issues: buildIssues, navigate: navigate)
+                } else if layout.tab == .problems {
+                    ProblemsPanel(issues: issues, navigate: navigate)
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: layout.terminal)
+            .animation(.easeInOut(duration: 0.2), value: layout.tab)
         }
         .background(Color.panelBackground)
     }
@@ -285,6 +300,7 @@ struct Workspace: View {
                 }.value
                 guard request == generation else { return }
                 log = result.log
+                buildIssues = snapshot == document.source ? result.problems : []
                 if let data = result.pdf, let output = PDFDocument(data: data), output.pageCount > 0 {
                     let page = pdf.currentPage?.pageRef?.pageNumber ?? 1
                     pdf.document = output
@@ -296,9 +312,13 @@ struct Workspace: View {
             } catch {
                 guard request == generation else { return }
                 log = error.localizedDescription
+                buildIssues = []
+            }
+            if snapshot == document.source && buildIssues.isEmpty {
+                buildIssues = [Problem(file: url, message: String(log.suffix(300)))]
             }
             status = "Build failed"
-            layout.terminal = false
+            layout.tab = buildIssues.isEmpty ? .log : .problems
             layout.console = true
         }
     }
@@ -315,7 +335,20 @@ struct Workspace: View {
 
 extension Workspace {
     @MainActor
-    func selectFile(_ url: URL) {
+    func navigate(_ issue: Problem) {
+        guard issue.line != nil else { layout.tab = .log; return }
+        if issue.belongs(to: file) {
+            asset = nil
+            (selection.view as? SourceTextView)?.jump(to: issue)
+        } else if let destination = issue.file {
+            selectFile(destination, jump: issue)
+        }
+    }
+
+    func selectFile(_ url: URL) { selectFile(url, jump: nil) }
+
+    @MainActor
+    func selectFile(_ url: URL, jump: Problem?) {
         guard !switching else { return }
         if url.standardizedFileURL == file?.standardizedFileURL {
             asset = nil
@@ -388,6 +421,11 @@ extension Workspace {
                 view.setSelectedRange(NSRange(location: 0, length: 0))
                 view.scrollToBeginningOfDocument(nil)
                 view.window?.makeFirstResponder(view)
+                if let jump {
+                    DispatchQueue.main.async {
+                        (view as? SourceTextView)?.jump(to: jump)
+                    }
+                }
             } catch {
                 NSAlert(error: error).runModal()
             }

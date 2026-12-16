@@ -3,6 +3,8 @@ import SwiftUI
 @MainActor
 protocol EditorCompletionProvider: AnyObject {
     func setFile(_ url: URL?)
+    func synchronize(_ text: String)
+    func reportIssues(_ receive: @escaping ([Problem]) -> Void)
     func changed(_ view: NSTextView, manual: Bool)
     func selectionChanged(_ view: NSTextView)
     func handle(_ command: Selector, in view: NSTextView) -> Bool
@@ -12,7 +14,16 @@ protocol EditorCompletionProvider: AnyObject {
 
 #if NITRILE_AUTOCOMPLETE
 import TexCompletion
-extension CompletionController: EditorCompletionProvider {}
+extension CompletionController: EditorCompletionProvider {
+    func reportIssues(_ receive: @escaping ([Problem]) -> Void) {
+        diagnostics = { issues in
+            receive(issues.map {
+                Problem(line: $0.line, start: $0.start, end: $0.end, message: $0.message,
+                        warning: $0.warning, origin: "TexLab")
+            })
+        }
+    }
+}
 #endif
 
 @MainActor
@@ -88,12 +99,14 @@ struct SourceEditor: NSViewRepresentable {
     @Binding var text: String
     let selection: SourceSelection
     var file: URL? = nil
+    var issues: [Problem] = []
+    var live: ([Problem]) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSTextView.scrollableTextView()
-        let view = scroll.documentView as! NSTextView
+        let scroll = SourceTextView.scrollableTextView()
+        let view = scroll.documentView as! SourceTextView
         scroll.drawsBackground = false
         scroll.hasHorizontalScroller = false
         view.drawsBackground = false
@@ -106,7 +119,7 @@ struct SourceEditor: NSViewRepresentable {
         view.isContinuousSpellCheckingEnabled = false
         view.isHorizontallyResizable = false
         view.textContainer?.widthTracksTextView = true
-        view.textContainerInset = NSSize(width: 12, height: 12)
+        view.textContainerInset = NSSize(width: 4, height: 12)
         context.coordinator.applyFont(family, size: size, to: view)
         view.textColor = .textColor
         let paragraph = NSMutableParagraphStyle()
@@ -115,6 +128,13 @@ struct SourceEditor: NSViewRepresentable {
         view.string = text
         context.coordinator.completion = makeCompletionProvider()
         view.delegate = context.coordinator
+        let ruler = LineRuler(scrollView: scroll, orientation: .verticalRuler)
+        ruler.clipsToBounds = true
+        ruler.clientView = view
+        scroll.verticalRulerView = ruler
+        scroll.hasVerticalRuler = true
+        scroll.rulersVisible = true
+        view.refreshLines()
         selection.view = view
         LatexHighlight.apply(to: view)
         return scroll
@@ -123,14 +143,26 @@ struct SourceEditor: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.text = $text
         context.coordinator.completion?.setFile(file)
-        guard let view = selection.view else { return }
+        guard let view = scroll.documentView as? SourceTextView else { return }
         context.coordinator.applyFont(family, size: size, to: view)
-        guard view.string != text, !view.hasMarkedText() else { return }
-        context.coordinator.completion?.dismiss()
-        let caret = view.selectedRange().location
-        view.string = text
-        view.setSelectedRange(NSRange(location: min(caret, text.utf16.count), length: 0))
-        LatexHighlight.apply(to: view)
+        if view.string != text, !view.hasMarkedText() {
+            context.coordinator.completion?.dismiss()
+            let caret = view.selectedRange().location
+            view.string = text
+            view.refreshLines()
+            view.setSelectedRange(NSRange(location: min(caret, text.utf16.count), length: 0))
+            LatexHighlight.apply(to: view)
+        }
+        view.updateMarks(issues.filter { $0.belongs(to: file) })
+        context.coordinator.completion?.reportIssues { [weak view] reports in
+            guard view?.string == text else { return }
+            live(reports.map { issue in
+                var located = issue
+                located.file = file
+                return located
+            })
+        }
+        context.coordinator.completion?.synchronize(text)
     }
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
@@ -145,7 +177,10 @@ struct SourceEditor: NSViewRepresentable {
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
-            if let view = notification.object as? NSTextView { completion?.selectionChanged(view) }
+            if let view = notification.object as? NSTextView {
+                view.enclosingScrollView?.verticalRulerView?.needsDisplay = true
+                completion?.selectionChanged(view)
+            }
         }
 
         func textDidEndEditing(_ notification: Notification) {
@@ -161,6 +196,7 @@ struct SourceEditor: NSViewRepresentable {
         @MainActor func applyFont(_ family: String, size: Int, to view: NSTextView) {
             guard appliedFamily != family || appliedSize != size else { return }
             view.font = EditorFont.resolve(family: family, size: size)
+            (view as? SourceTextView)?.refreshGutter()
             appliedFamily = family
             appliedSize = size
         }
@@ -175,6 +211,7 @@ struct SourceEditor: NSViewRepresentable {
 
         func textDidChange(_ notification: Notification) {
             guard let view = notification.object as? NSTextView else { return }
+            (view as? SourceTextView)?.refreshLines()
             LatexHighlight.apply(to: view, edit: changed)
             changed = nil
             text.wrappedValue = view.string

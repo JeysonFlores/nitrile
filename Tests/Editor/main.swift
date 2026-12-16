@@ -69,4 +69,13 @@ MainActor.assumeIsolated {
         precondition(source == original && color("\\section") == .systemBlue)
         print(mode, "passed")
     }
+    let historical = SourceSelection()
+    window.contentView = NSHostingView(rootView: SourceEditor(text: .constant(original),
+                                                              selection: historical, readOnly: true))
+    settle()
+    let snapshot = historical.view as! SourceTextView
+    precondition(!snapshot.isEditable && snapshot.isSelectable && !snapshot.allowsUndo)
+    precondition(snapshot.enclosingScrollView?.verticalRulerView is LineRuler)
+    precondition(snapshot.string == original)
+    print("Read-only snapshot passed")
 }

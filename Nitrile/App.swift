@@ -146,6 +146,8 @@ struct Workspace: View {
     private var projectDirectory: URL? {
         (folder ?? document.project ?? file?.deletingLastPathComponent())?.standardizedFileURL
     }
+    @State private var snapshot: GitSnapshot?
+    @State private var gitFilter = GitFilter()
     @State private var asset: URL?
     @State private var switching = false
     @State private var configObservation: NSKeyValueObservation?
@@ -158,9 +160,11 @@ struct Workspace: View {
         HStack(spacing: 0) {
             if layout.sidebar {
                 ProjectSidebar(root: projectDirectory, file: file, groups: groups, insert: { snippet in
+                    guard snapshot == nil else { return }
                     asset = nil
                     selection.insert(snippet)
-                }, files: $layout.files, chooseFolder: chooseFolder, refresh: refresh, selectFile: selectFile, asset: asset)
+                }, tab: $layout.sidebarTab, snapshot: snapshot, filter: $gitFilter,
+                   openVersion: openVersion, chooseFolder: chooseFolder, refresh: refresh, selectFile: selectFile, asset: $asset)
                 .disabled(switching)
                 .frame(width: layout.sidebarWidth)
                 PaneDivider(vertical: true, position: layout.sidebarWidth, label: String(localized: "Sidebar width")) {
@@ -194,6 +198,12 @@ struct Workspace: View {
                         .clipped().opacity(layout.console ? 1 : 0)
                 }
                 .frame(width: workspace.size.width, height: workspace.size.height)
+                .disabled(snapshot != nil)
+                .opacity(snapshot == nil ? 1 : 0)
+                .accessibilityHidden(snapshot != nil)
+                .overlay {
+                    if let snapshot { SnapshotEditor(snapshot: snapshot) }
+                }
             }
         }
         .background(WindowLayoutObserver(layout: $layout))
@@ -205,10 +215,18 @@ struct Workspace: View {
                     .keyboardShortcut("s", modifiers: [.control, .command])
                     .help("Toggle sidebar")
             }
+            if let snapshot {
+                ToolbarItem(placement: .principal) {
+                    SnapshotToolbar(commit: snapshot.commit) { openVersion(nil) }
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
             ToolbarItemGroup {
                 Button("Preview", systemImage: "rectangle.righthalf.inset.filled") { layout.preview.toggle() }
+                    .disabled(snapshot != nil)
                 Button("Terminal", systemImage: "terminal") { layout.console.toggle() }
                     .keyboardShortcut("\u{60}")
+                    .disabled(snapshot != nil)
             }
             ToolbarItem {
                 Button(action: compile) {
@@ -220,10 +238,27 @@ struct Workspace: View {
                         .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .disabled(running)
+                .disabled(running || snapshot != nil)
                 .keyboardShortcut("r")
             }
             .sharedBackgroundVisibility(.hidden)
+        }
+        .onChange(of: projectDirectory) {
+            snapshot = nil
+            gitFilter = GitFilter()
+        }
+        .task(id: snapshot?.commit.id) {
+            guard let version = snapshot else { return }
+            do {
+                let tree = try await Task.detached(priority: .userInitiated) {
+                    try version.repository.tree(version.commit)
+                }.value
+                guard !Task.isCancelled else { return }
+                version.install(tree, matching: asset ?? file)
+            } catch {
+                guard !Task.isCancelled else { return }
+                version.failure = error.localizedDescription
+            }
         }
         .modifier(ProjectLauncher(request: $request))
         .focusedSceneValue(\.closeProject, closeProject)
@@ -346,6 +381,7 @@ struct Workspace: View {
             Color.clear.overlay {
                 if let projectDirectory {
                     Shell(directory: projectDirectory)
+                        .padding(.top, 6)
                         .padding(.horizontal, 16)
                         .id(projectDirectory).id(session)
                         .opacity(layout.tab == .terminal ? 1 : 0)
@@ -367,6 +403,19 @@ struct Workspace: View {
             .animation(.easeInOut(duration: 0.2), value: layout.tab)
         }
         .background(Color.panelBackground)
+    }
+
+    private func openVersion(_ commit: GitCommit?) {
+        guard !switching else { return }
+        if let commit, let root = projectDirectory {
+            selection.view?.window?.makeFirstResponder(nil)
+            if snapshot?.commit != commit {
+                snapshot = GitSnapshot(repository: GitRepository(root: root), commit: commit)
+            }
+            layout.sidebarTab = .files
+        } else {
+            snapshot = nil
+        }
     }
 
     private func chooseFolder() {
@@ -391,7 +440,7 @@ struct Workspace: View {
     }
 
     func compile() {
-        guard !running else { return }
+        guard snapshot == nil, !running else { return }
         running = true
         let request = generation
         let snapshot = document.source
@@ -440,6 +489,7 @@ struct Workspace: View {
 extension Workspace {
     @MainActor
     func navigate(_ issue: Problem) {
+        guard snapshot == nil else { return }
         guard issue.line != nil else { layout.tab = .log; return }
         if issue.belongs(to: file) {
             asset = nil
@@ -453,7 +503,7 @@ extension Workspace {
 
     @MainActor
     func selectFile(_ url: URL, jump: Problem?) {
-        guard !switching else { return }
+        guard snapshot == nil, !switching else { return }
         if url.standardizedFileURL == file?.standardizedFileURL {
             asset = nil
             return

@@ -5,6 +5,8 @@ let defaults = UserDefaults(suiteName: suite)!
 defer { defaults.removePersistentDomain(forName: suite) }
 precondition(WorkspaceLayout.load(from: defaults) == WorkspaceLayout())
 precondition(ConsoleTab.allCases == [.problems, .log, .terminal])
+precondition(SidebarTab.options(readOnly: false) == [.formulas, .files, .history])
+precondition(SidebarTab.options(readOnly: true) == [.files, .history])
 var layout = WorkspaceLayout()
 layout.files = true
 layout.terminal = false
@@ -15,6 +17,12 @@ layout.windowFrame = CGRect(x: -1550, y: 100, width: 1250, height: 810)
 layout.save(to: defaults)
 precondition(WorkspaceLayout.load(from: defaults) == layout)
 precondition(WorkspaceLayout.load(from: defaults).tab == .log)
+precondition(WorkspaceLayout.load(from: defaults).sidebarTab == .files)
+layout.sidebarTab = .history
+layout.save(to: defaults)
+precondition(WorkspaceLayout.load(from: defaults).sidebarTab == .history)
+layout.sidebarTab = .formulas
+precondition(!layout.files && layout.sidebarTab == .formulas)
 layout.tab = .problems
 layout.save(to: defaults)
 precondition(WorkspaceLayout.load(from: defaults).tab == .problems)

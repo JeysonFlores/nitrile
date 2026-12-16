@@ -98,6 +98,7 @@ struct SourceEditor: NSViewRepresentable {
     @AppStorage(EditorFont.key) private var size = EditorFont.defaultSize
     @Binding var text: String
     let selection: SourceSelection
+    var readOnly = false
     var file: URL? = nil
     var issues: [Problem] = []
     var live: ([Problem]) -> Void = { _ in }
@@ -111,7 +112,8 @@ struct SourceEditor: NSViewRepresentable {
         scroll.hasHorizontalScroller = false
         view.drawsBackground = false
         view.isRichText = false
-        view.allowsUndo = true
+        view.isEditable = !readOnly
+        view.allowsUndo = !readOnly
         view.isAutomaticQuoteSubstitutionEnabled = false
         view.isAutomaticDashSubstitutionEnabled = false
         view.isAutomaticTextReplacementEnabled = false
@@ -126,7 +128,7 @@ struct SourceEditor: NSViewRepresentable {
         paragraph.lineSpacing = 4
         view.defaultParagraphStyle = paragraph
         view.string = text
-        context.coordinator.completion = makeCompletionProvider()
+        if !readOnly { context.coordinator.completion = makeCompletionProvider() }
         view.delegate = context.coordinator
         let ruler = LineRuler(scrollView: scroll, orientation: .verticalRuler)
         ruler.clipsToBounds = true
@@ -144,6 +146,11 @@ struct SourceEditor: NSViewRepresentable {
         context.coordinator.text = $text
         context.coordinator.completion?.setFile(file)
         guard let view = scroll.documentView as? SourceTextView else { return }
+        let editable = !readOnly && context.environment.isEnabled
+        if view.isEditable != editable {
+            view.isEditable = editable
+            if !editable { context.coordinator.completion?.dismiss() }
+        }
         context.coordinator.applyFont(family, size: size, to: view)
         if view.string != text, !view.hasMarkedText() {
             context.coordinator.completion?.dismiss()

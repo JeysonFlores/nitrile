@@ -61,6 +61,12 @@
     "Back to source" : {
 
     },
+    "Back to working copy" : {
+
+    },
+    "Branch" : {
+
+    },
     "Build failed" : {
 
     },
@@ -68,6 +74,9 @@
 
     },
     "Cancel" : {
+
+    },
+    "Changed files: %lld" : {
 
     },
     "Checking recent projects" : {
@@ -121,6 +130,9 @@
     "Custom" : {
 
     },
+    "Done" : {
+
+    },
     "Editor" : {
 
     },
@@ -157,10 +169,16 @@
     "Formulas and snippets" : {
 
     },
+    "Git could not read this version. Refresh the history and try again." : {
+
+    },
     "Hide" : {
 
     },
     "Hide panel" : {
+
+    },
+    "History" : {
 
     },
     "Install MacTeX or BasicTeX to use pdfLaTeX." : {
@@ -172,13 +190,25 @@
     "Last opened projects" : {
 
     },
+    "Load more" : {
+
+    },
     "Name your project" : {
+
+    },
+    "No changes in this folder." : {
+
+    },
+    "No commits" : {
 
     },
     "No problems reported" : {
 
     },
     "No recent projects" : {
+
+    },
+    "No versions found" : {
 
     },
     "Open Project" : {
@@ -188,6 +218,9 @@
 
     },
     "Open a folder to start the terminal." : {
+
+    },
+    "Open this version" : {
 
     },
     "Out of date" : {
@@ -211,6 +244,9 @@
     "Project name" : {
 
     },
+    "Read-only" : {
+
+    },
     "Ready" : {
 
     },
@@ -218,6 +254,9 @@
 
     },
     "Refresh files" : {
+
+    },
+    "Refresh history" : {
 
     },
     "Remove %@ from recent projects" : {
@@ -250,10 +289,19 @@
     "Save your document or choose a folder to browse its files." : {
 
     },
+    "Search versions" : {
+
+    },
+    "Select a file from this version" : {
+
+    },
     "Select all" : {
 
     },
     "Select formulas" : {
+
+    },
+    "Selected version" : {
 
     },
     "Show Hidden Files" : {
@@ -292,6 +340,15 @@
     "These formulas may require LaTeX packages. Add any missing imports to your document manually." : {
 
     },
+    "This directory doesn’t have version control." : {
+
+    },
+    "This file cannot be displayed as text." : {
+
+    },
+    "This file is too large to preview." : {
+
+    },
     "Toggle sidebar" : {
 
     },
@@ -304,10 +361,22 @@
     "Untitled" : {
 
     },
+    "Version History" : {
+
+    },
+    "View changes" : {
+
+    },
+    "Viewing historical version · %@" : {
+
+    },
     "Warning" : {
 
     },
     "Welcome to Nitrile" : {
+
+    },
+    "Working copy" : {
 
     },
     "Zoom in" : {

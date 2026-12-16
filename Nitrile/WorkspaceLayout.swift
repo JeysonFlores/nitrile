@@ -12,9 +12,25 @@ enum ConsoleTab: String, Codable, CaseIterable {
     }
 }
 
+enum SidebarTab: CaseIterable {
+    case formulas, files, history
+
+    static func options(readOnly: Bool) -> [Self] {
+        readOnly ? [.files, .history] : allCases
+    }
+}
+
 struct WorkspaceLayout: Codable, Equatable {
     var sidebar = true
     var files = false
+    private var showingHistory: Bool?
+    var sidebarTab: SidebarTab {
+        get { showingHistory == true ? .history : (files ? .files : .formulas) }
+        set {
+            showingHistory = newValue == .history
+            files = newValue == .files
+        }
+    }
     var preview = true
     var console = true
     // Keep the old key readable so upgrades preserve the rest of the layout.

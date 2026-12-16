@@ -1,0 +1,181 @@
+{
+  "structure": {
+    "name": {
+      "en": "Structure"
+    },
+    "items": {
+      "§": {
+        "name": {
+          "en": "Section"
+        },
+        "preview": "\\section{}",
+        "latex": "\\section{Title}",
+        "deps": []
+      },
+      "¶": {
+        "name": {
+          "en": "Subsection"
+        },
+        "preview": "\\subsection{}",
+        "latex": "\\subsection{Title}",
+        "deps": []
+      },
+      "•": {
+        "name": {
+          "en": "Bullet list"
+        },
+        "preview": "\\begin{itemize}",
+        "latex": "\\begin{itemize}\n  \\item First item\n\\end{itemize}",
+        "deps": []
+      },
+      "▦": {
+        "name": {
+          "en": "Table"
+        },
+        "preview": "\\begin{tabular}",
+        "latex": "\\begin{tabular}{ll}\n  A & B \\\\\n  C & D\n\\end{tabular}",
+        "deps": []
+      },
+      "▧": {
+        "name": {
+          "en": "Image"
+        },
+        "preview": "\\includegraphics{}",
+        "latex": "\\includegraphics[width=\\linewidth]{image.pdf}",
+        "deps": [
+          {
+            "name": "graphicx"
+          }
+        ]
+      }
+    }
+  },
+  "mathematics": {
+    "name": {
+      "en": "Mathematics",
+      "es": "Matemáticas"
+    },
+    "items": {
+      "½": {
+        "name": {
+          "en": "Fraction",
+          "es": "Fracción"
+        },
+        "preview": "\\frac",
+        "latex": "\\frac{a}{b}",
+        "deps": []
+      },
+      "√": {
+        "name": {
+          "en": "Square Root",
+          "es": "Raíz Cuadrada"
+        },
+        "preview": "\\sqrt",
+        "latex": "\\sqrt{a}",
+        "deps": []
+      },
+      "∑": {
+        "deps": [
+          {
+            "name": "amsmath"
+          },
+          {
+            "name": "geometry",
+            "options": [
+              "margin=1in"
+            ]
+          }
+        ],
+        "name": {
+          "en": "Summation",
+          "es": "Sumatoria"
+        },
+        "preview": "\\sum",
+        "latex": "\\sum_{i=1}^{n} a_i"
+      },
+      "∫": {
+        "name": {
+          "en": "Integral"
+        },
+        "preview": "\\int",
+        "latex": "$\\int_a^b f(x)\\,dx$",
+        "deps": []
+      },
+      "∞": {
+        "name": {
+          "en": "Limit"
+        },
+        "preview": "\\lim",
+        "latex": "$\\lim_{x\\to\\infty} f(x)$",
+        "deps": []
+      },
+      "∂": {
+        "name": {
+          "en": "Derivative"
+        },
+        "preview": "\\partial",
+        "latex": "$\\frac{\\partial f}{\\partial x}$",
+        "deps": []
+      },
+      "[ ]": {
+        "name": {
+          "en": "Matrix"
+        },
+        "preview": "matrix",
+        "latex": "$\\begin{bmatrix}a & b \\\\ c & d\\end{bmatrix}$",
+        "deps": [
+          {
+            "name": "amsmath"
+          }
+        ]
+      },
+      "±": {
+        "name": {
+          "en": "Quadratic formula"
+        },
+        "preview": "\\frac{-b\\pm\\sqrt{…}}{2a}",
+        "latex": "$x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}$",
+        "deps": []
+      },
+      "π": {
+        "name": {
+          "en": "Euler’s identity"
+        },
+        "preview": "e^{i\\pi}+1=0",
+        "latex": "$e^{i\\pi}+1=0$",
+        "deps": []
+      }
+    }
+  },
+  "formatting": {
+    "name": {
+      "en": "Formatting"
+    },
+    "items": {
+      "B": {
+        "name": {
+          "en": "Bold"
+        },
+        "preview": "\\textbf{}",
+        "latex": "\\textbf{text}",
+        "deps": []
+      },
+      "𝑖": {
+        "name": {
+          "en": "Italic"
+        },
+        "preview": "\\textit{}",
+        "latex": "\\textit{text}",
+        "deps": []
+      },
+      "⌘": {
+        "name": {
+          "en": "Code"
+        },
+        "preview": "\\texttt{}",
+        "latex": "\\texttt{code}",
+        "deps": []
+      }
+    }
+  }
+}

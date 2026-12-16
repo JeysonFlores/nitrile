@@ -51,56 +51,7 @@ struct Library: View {
     let insert: (String) -> Void
     @Binding var query: String
 
-    private struct Snippet: Identifiable {
-        let symbol: String
-        let name: String
-        let preview: String
-        let code: String
-        var id: String { symbol }
-
-        init(_ symbol: String, _ name: String, _ preview: String, _ code: String) {
-            self.symbol = symbol
-            self.name = name
-            self.preview = preview
-            self.code = code
-        }
-
-        func matches(_ query: String) -> Bool {
-            query.isEmpty || [name, symbol, preview, code].contains { $0.localizedCaseInsensitiveContains(query) }
-        }
-    }
-
-    private struct Group: Identifiable {
-        let id: String
-        let title: String
-        let items: [Snippet]
-    }
-
-    private static let groups = [
-        Group(id: "Structure", title: String(localized: "Structure"), items: [
-            Snippet("§", String(localized: "Section"), #"\section{}"#, String(localized: #"\section{Title}"#, comment: "Translate the placeholder text only. Preserve LaTeX markup.")),
-            Snippet("¶", String(localized: "Subsection"), #"\subsection{}"#, String(localized: #"\subsection{Title}"#, comment: "Translate the placeholder text only. Preserve LaTeX markup.")),
-            Snippet("•", String(localized: "Bullet list"), #"\begin{itemize}"#, String(localized: "\\begin{itemize}\n  \\item First item\n\\end{itemize}", comment: "Translate the placeholder text only. Preserve LaTeX markup.")),
-            Snippet("▦", String(localized: "Table"), #"\begin{tabular}"#, "\\begin{tabular}{ll}\n  A & B \\\\\n  C & D\n\\end{tabular}"),
-            Snippet("▧", String(localized: "Image"), #"\includegraphics{}"#, #"\includegraphics[width=\linewidth]{image.pdf}"#)
-        ]),
-        Group(id: "Mathematics", title: String(localized: "Mathematics"), items: [
-            Snippet("½", String(localized: "Fraction"), #"\frac{}{}"#, #"$\frac{a}{b}$"#),
-            Snippet("√", String(localized: "Square root"), #"\sqrt{}"#, #"$\sqrt{x}$"#),
-            Snippet("∑", String(localized: "Summation"), #"\sum"#, #"$\sum_{i=1}^{n} i$"#),
-            Snippet("∫", String(localized: "Integral"), #"\int"#, #"$\int_a^b f(x)\,dx$"#),
-            Snippet("∞", String(localized: "Limit"), #"\lim"#, #"$\lim_{x\to\infty} f(x)$"#),
-            Snippet("∂", String(localized: "Derivative"), #"\partial"#, #"$\frac{\partial f}{\partial x}$"#),
-            Snippet("[ ]", String(localized: "Matrix"), "matrix", #"$\begin{bmatrix}a & b \\ c & d\end{bmatrix}$"#),
-            Snippet("±", String(localized: "Quadratic formula"), #"\frac{-b\pm\sqrt{…}}{2a}"#, #"$x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}$"#),
-            Snippet("π", String(localized: "Euler’s identity"), #"e^{i\pi}+1=0"#, #"$e^{i\pi}+1=0$"#)
-        ]),
-        Group(id: "Formatting", title: String(localized: "Formatting"), items: [
-            Snippet("B", String(localized: "Bold"), #"\textbf{}"#, String(localized: #"\textbf{text}"#, comment: "Translate the placeholder text only. Preserve LaTeX markup.")),
-            Snippet("𝑖", String(localized: "Italic"), #"\textit{}"#, String(localized: #"\textit{text}"#, comment: "Translate the placeholder text only. Preserve LaTeX markup.")),
-            Snippet("⌘", String(localized: "Code"), #"\texttt{}"#, String(localized: #"\texttt{code}"#, comment: "Translate the placeholder text only. Preserve LaTeX markup."))
-        ])
-    ]
+    let groups: [FormulaGroup]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -114,7 +65,7 @@ struct Library: View {
             .padding(.horizontal, 12).padding(.bottom, 7)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Self.groups) { group in
+                    ForEach(groups) { group in
                         let rows = group.items.filter { $0.matches(query) }
                         if !rows.isEmpty {
                             SnippetSection(id: group.id, title: group.title, query: query) {
@@ -122,6 +73,7 @@ struct Library: View {
                                     Button { insert(item.code) } label: {
                                         HStack(spacing: 7) {
                                             Text(verbatim: item.symbol).font(.system(size: 18))
+                                                .lineLimit(1).minimumScaleFactor(0.45)
                                                 .foregroundStyle(Color.accentColor).frame(width: 24)
                                             VStack(alignment: .leading, spacing: 2) {
                                                 Text(item.name).lineLimit(1)
@@ -158,7 +110,7 @@ private struct SnippetSection<Content: View>: View {
         self.title = title
         self.query = query
         self.content = content()
-        _expanded = AppStorage(wrappedValue: id == "Mathematics", "snippets.expanded.\(id)")
+        _expanded = AppStorage(wrappedValue: id == "mathematics" || id == "custom", "snippets.expanded.\(id)")
     }
 
     var body: some View {

@@ -61,28 +61,25 @@
     "Back to source" : {
 
     },
-    "Bold" : {
-
-    },
     "Build failed" : {
 
     },
     "Build log" : {
 
     },
-    "Bullet list" : {
-
-    },
     "Cancel" : {
-
-    },
-    "Choose Folder" : {
 
     },
     "Choose Folder…" : {
 
     },
-    "Code" : {
+    "Choose Parent Folder" : {
+
+    },
+    "Clear selection" : {
+
+    },
+    "Close Project" : {
 
     },
     "Collapsed" : {
@@ -109,7 +106,16 @@
     "Console divider" : {
 
     },
-    "Derivative" : {
+    "Continue" : {
+
+    },
+    "Create Project" : {
+
+    },
+    "Create new project" : {
+
+    },
+    "Custom" : {
 
     },
     "Editor" : {
@@ -121,10 +127,10 @@
     "Empty folder" : {
 
     },
-    "Error" : {
+    "Enter a valid name for a new folder." : {
 
     },
-    "Euler’s identity" : {
+    "Error" : {
 
     },
     "Expanded" : {
@@ -145,13 +151,7 @@
     "Font size" : {
 
     },
-    "Formatting" : {
-
-    },
     "Formulas and snippets" : {
-
-    },
-    "Fraction" : {
 
     },
     "Hide" : {
@@ -160,31 +160,28 @@
     "Hide panel" : {
 
     },
-    "Image" : {
-
-    },
     "Install MacTeX or BasicTeX to use pdfLaTeX." : {
-
-    },
-    "Integral" : {
-
-    },
-    "Italic" : {
 
     },
     "Jump to source" : {
 
     },
-    "Limit" : {
+    "Last opened projects" : {
 
     },
-    "Mathematics" : {
-
-    },
-    "Matrix" : {
+    "Name your project" : {
 
     },
     "No problems reported" : {
+
+    },
+    "No recent projects" : {
+
+    },
+    "Open Project" : {
+
+    },
+    "Open Project…" : {
 
     },
     "Open a folder to start the terminal." : {
@@ -208,7 +205,7 @@
     "Project files" : {
 
     },
-    "Quadratic formula" : {
+    "Project name" : {
 
     },
     "Ready" : {
@@ -244,7 +241,10 @@
     "Save your document or choose a folder to browse its files." : {
 
     },
-    "Section" : {
+    "Select all" : {
+
+    },
+    "Select formulas" : {
 
     },
     "Show Hidden Files" : {
@@ -262,22 +262,7 @@
     "Source" : {
 
     },
-    "Square root" : {
-
-    },
-    "Structure" : {
-
-    },
-    "Subsection" : {
-
-    },
-    "Summation" : {
-
-    },
     "System Monospaced" : {
-
-    },
-    "Table" : {
 
     },
     "Terminal" : {
@@ -295,6 +280,9 @@
         }
       }
     },
+    "These formulas may require LaTeX packages. Add any missing imports to your document manually." : {
+
+    },
     "Toggle sidebar" : {
 
     },
@@ -307,10 +295,10 @@
     "Untitled" : {
 
     },
-    "Use Document Folder" : {
+    "Warning" : {
 
     },
-    "Warning" : {
+    "Welcome to Nitrile" : {
 
     },
     "Zoom in" : {
@@ -319,26 +307,11 @@
     "Zoom out" : {
 
     },
-    "\\begin{itemize}\n  \\item First item\n\\end{itemize}" : {
-      "comment" : "Translate the placeholder text only. Preserve LaTeX markup."
-    },
     "\\documentclass[11pt]{article}\n\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage[margin=1in]{geometry}\n\n\\title{The Gaussian Integral}\n\\author{Analysis Notes}\n\\date{}\n\n\\begin{document}\n\\maketitle\n\n\\section{A classic result}\nThe area under the Gaussian curve is\n\\[\n    I = \\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx\n      = \\sqrt{\\pi}.\n\\]\n\n\\section{Proof}\nSquaring the integral and switching to polar\ncoordinates gives\n\\begin{align*}\n    I^2 &= \\int_0^{2\\pi}\\int_0^\\infty\n           e^{-r^2} r\\,dr\\,d\\theta \\\\\n        &= 2\\pi \\cdot \\frac{1}{2} = \\pi.\n\\end{align*}\nSince the integrand is positive, $I>0$.\n\n\\end{document}" : {
       "comment" : "Sample LaTeX document. Translate the prose and keep the LaTeX commands intact."
     },
-    "\\section{Title}" : {
-      "comment" : "Translate the placeholder text only. Preserve LaTeX markup."
-    },
-    "\\subsection{Title}" : {
-      "comment" : "Translate the placeholder text only. Preserve LaTeX markup."
-    },
-    "\\textbf{text}" : {
-      "comment" : "Translate the placeholder text only. Preserve LaTeX markup."
-    },
-    "\\textit{text}" : {
-      "comment" : "Translate the placeholder text only. Preserve LaTeX markup."
-    },
-    "\\texttt{code}" : {
-      "comment" : "Translate the placeholder text only. Preserve LaTeX markup."
+    "a beautiful LaTeX editor designed for macOS" : {
+
     },
     "pdfLaTeX · Pass %lld" : {
 

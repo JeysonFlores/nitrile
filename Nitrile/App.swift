@@ -3,7 +3,13 @@ import UniformTypeIdentifiers
 import PDFKit
 
 struct Manuscript: FileDocument {
-    static let readableContentTypes = [UTType(importedAs: "dev.nitrile.latex-source", conformingTo: .plainText)]
+    static let latex = UTType(importedAs: "dev.nitrile.latex-source", conformingTo: .plainText)
+    static let readableContentTypes = [latex, .utf8PlainText]
+
+    // UTF-8 plain text has no preferred extension, so AppKit keeps the original filename.
+    static func contentType(for url: URL) -> UTType {
+        ["tex", "latex"].contains(url.pathExtension.lowercased()) ? latex : .utf8PlainText
+    }
     var source = String(localized: #"""
     \documentclass[11pt]{article}
     \usepackage{amsmath,amssymb,graphicx}
@@ -35,7 +41,12 @@ struct Manuscript: FileDocument {
 
     \end{document}
     """#, comment: "Sample LaTeX document. Translate the prose and keep the LaTeX commands intact.")
+    var project: URL?
     init() {}
+    init(project: URL) {
+        self.project = project
+        source = ""
+    }
     init(configuration: ReadConfiguration) throws {
         guard let bytes = configuration.file.regularFileContents,
               let string = String(data: bytes, encoding: .utf8)
@@ -50,9 +61,20 @@ struct Manuscript: FileDocument {
 @main
 struct NitrileApp: App {
     var body: some Scene {
+        Window("Welcome to Nitrile", id: "welcome") {
+            Welcome()
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.presented)
+        .commands { ProjectCommands() }
+
         DocumentGroup(newDocument: Manuscript()) { file in
             Workspace(document: file.$document, file: file.fileURL)
         }.defaultSize(width: 1240, height: 820)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
 
         Settings {
             TabView {
@@ -64,7 +86,48 @@ struct NitrileApp: App {
     }
 }
 
+private struct CloseProjectKey: FocusedValueKey {
+    typealias Value = () -> Void
+}
+
+extension FocusedValues {
+    var closeProject: (() -> Void)? {
+        get { self[CloseProjectKey.self] }
+        set { self[CloseProjectKey.self] = newValue }
+    }
+}
+
+struct ProjectCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+    @FocusedValue(\.closeProject) private var closeProject
+    var body: some Commands {
+        CommandGroup(after: .newItem) {
+            Button("Welcome to Nitrile") { openWindow(id: "welcome") }
+            Button("Close Project") { closeProject?() }.disabled(closeProject == nil)
+        }
+    }
+}
+
+@MainActor
+private final class ProjectCloser: NSObject {
+    var completion: (() -> Void)?
+
+    func close(_ document: NSDocument, completion: @escaping () -> Void) {
+        self.completion = completion
+        document.canClose(withDelegate: self, shouldClose: #selector(decided), contextInfo: nil)
+    }
+
+    @objc private func decided(_ document: NSDocument, shouldClose: Bool, contextInfo: UnsafeMutableRawPointer?) {
+        defer { completion = nil }
+        guard shouldClose else { return }
+        ProjectHistory.last = nil
+        document.close()
+        completion?()
+    }
+}
+
 struct Workspace: View {
+    @State private var closer = ProjectCloser()
     @Binding var document: Manuscript
     let file: URL?
     @State private var selection = SourceSelection()
@@ -77,11 +140,15 @@ struct Workspace: View {
     @State private var session = UUID()
     @State private var started = false
     @State private var folder: URL?
+    @State private var request: ProjectRequest?
+    @State private var groups = Builtins.groups
+    @Environment(\.openWindow) private var openWindow
     private var projectDirectory: URL? {
-        (folder ?? file?.deletingLastPathComponent())?.standardizedFileURL
+        (folder ?? document.project ?? file?.deletingLastPathComponent())?.standardizedFileURL
     }
     @State private var asset: URL?
     @State private var switching = false
+    @State private var configObservation: NSKeyValueObservation?
     @State private var generation = UUID()
     @State private var buildIssues: [Problem] = []
     @State private var liveIssues: [Problem] = []
@@ -90,10 +157,10 @@ struct Workspace: View {
     var body: some View {
         HStack(spacing: 0) {
             if layout.sidebar {
-                ProjectSidebar(root: projectDirectory, file: file, insert: { snippet in
+                ProjectSidebar(root: projectDirectory, file: file, groups: groups, insert: { snippet in
                     asset = nil
                     selection.insert(snippet)
-                }, files: $layout.files, folder: $folder, chooseFolder: chooseFolder, selectFile: selectFile, asset: asset)
+                }, files: $layout.files, chooseFolder: chooseFolder, refresh: refresh, selectFile: selectFile, asset: asset)
                 .disabled(switching)
                 .frame(width: layout.sidebarWidth)
                 PaneDivider(vertical: true, position: layout.sidebarWidth, label: String(localized: "Sidebar width")) {
@@ -158,6 +225,8 @@ struct Workspace: View {
             }
             .sharedBackgroundVisibility(.hidden)
         }
+        .modifier(ProjectLauncher(request: $request))
+        .focusedSceneValue(\.closeProject, closeProject)
         .onChange(of: document.source) {
             buildIssues = []
             liveIssues = []
@@ -169,7 +238,10 @@ struct Workspace: View {
         .onAppear {
             if !started {
                 started = true
-                if file == nil { compile() }
+                folder = document.project ?? file.flatMap(ProjectConfig.root(containing:))
+                if let folder { ProjectHistory.record(folder) }
+                refresh()
+                if file == nil && folder == nil { compile() }
             }
         }
     }
@@ -297,12 +369,24 @@ struct Workspace: View {
     }
 
     private func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.prompt = String(localized: "Choose Folder")
-        panel.directoryURL = projectDirectory
-        if panel.runModal() == .OK { folder = panel.url }
+        request = .choose(new: false, directory: projectDirectory)
+    }
+
+    private func refresh() {
+        guard let root = projectDirectory,
+              FileManager.default.fileExists(atPath: root.appendingPathComponent("Nitrile").path)
+        else { groups = Builtins.groups; return }
+        do {
+            groups = try ProjectConfig.read(root).groups
+        } catch {
+            groups = []
+            NSAlert(error: error).runModal()
+        }
+    }
+
+    private func closeProject() {
+        guard let native = selection.view?.window?.windowController?.document as? NSDocument else { return }
+        closer.close(native) { openWindow(id: "welcome") }
     }
 
     func compile() {
@@ -412,7 +496,7 @@ extension Workspace {
                         destination = existing
                     } else {
                         let panel = NSSavePanel()
-                        panel.allowedContentTypes = Manuscript.readableContentTypes
+                        panel.allowedContentTypes = [Manuscript.latex]
                         panel.nameFieldStringValue = String(localized: "Untitled") + ".tex"
                         guard panel.runModal() == .OK, let chosen = panel.url else { return }
                         destination = chosen
@@ -423,10 +507,22 @@ extension Workspace {
 
                 // Reuse the window's document so native Save, autosave and the title follow the editor.
                 let root = projectDirectory
-                try native.revert(toContentsOf: url, ofType: type)
+                let nextType = Manuscript.contentType(for: url).identifier
+                try native.revert(toContentsOf: url, ofType: nextType)
+                native.fileType = nextType
                 folder = root
                 native.fileURL = url
                 native.fileModificationDate = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+                configObservation = nil
+                if url.standardizedFileURL == root?.appendingPathComponent("Nitrile").standardizedFileURL {
+                    configObservation = native.observe(\.fileModificationDate, options: [.new]) { _, _ in
+                        DispatchQueue.main.async {
+                            if let root, let config = try? ProjectConfig.read(root) {
+                                groups = config.groups
+                            }
+                        }
+                    }
+                }
                 native.undoManager?.removeAllActions()
                 view.undoManager?.removeAllActions()
                 NSDocumentController.shared.noteNewRecentDocumentURL(url)

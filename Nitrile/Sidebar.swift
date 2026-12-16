@@ -3,12 +3,13 @@ import SwiftUI
 struct ProjectSidebar: View {
     let root: URL?
     let file: URL?
+    let groups: [FormulaGroup]
     let insert: (String) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var files: Bool
     @State private var query = ""
-    @Binding var folder: URL?
     let chooseFolder: () -> Void
+    let refresh: () -> Void
     let selectFile: (URL) -> Void
     let asset: URL?
     @State private var expanded: Set<URL> = []
@@ -36,7 +37,7 @@ struct ProjectSidebar: View {
                         }.padding().frame(maxHeight: .infinity)
                     }
                 } else {
-                    Library(insert: insert, query: $query)
+                    Library(insert: insert, query: $query, groups: groups)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -51,13 +52,10 @@ struct ProjectSidebar: View {
             HStack(spacing: 8) {
                 Text(root.lastPathComponent).bold().lineLimit(1).truncationMode(.middle).help(root.path)
                 Spacer(minLength: 0)
-                Button("Refresh", systemImage: "arrow.clockwise") { revision += 1 }
+                Button("Refresh", systemImage: "arrow.clockwise") { revision += 1; refresh() }
                     .labelStyle(.iconOnly).help("Refresh files")
                 Menu {
                     Button("Choose Folder…", action: chooseFolder)
-                    if folder != nil && file != nil {
-                        Button("Use Document Folder") { folder = nil }
-                    }
                     Button("Reveal in Finder") { reveal(root) }
                     Toggle("Show Hidden Files", isOn: $showHidden)
                 } label: {

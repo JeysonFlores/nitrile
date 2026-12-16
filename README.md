@@ -9,7 +9,7 @@
     <img src="https://img.shields.io/badge/License-GPL3.0-blue.svg?style=for-the-badge">
   </a>
   <a href="https://github.com/JeysonFlores/nitrile/releases">
-    <img src="https://img.shields.io/badge/Release-v%201.0-blue.svg?style=for-the-badge">
+     <img src="https://img.shields.io/github/v/release/JeysonFlores/nitrile?style=for-the-badge">
   </a>
 </p>
 
@@ -17,21 +17,63 @@
 
 Open Nitrile.xcodeproj in Xcode 26 on macOS 26 or newer. Allow Swift Package Manager to resolve SwiftTerm and run the Nitrile scheme. Install MacTeX for pdfLaTeX.
 
-New documents include a worked example. Open UTF-8 .tex files with Command-O. Click a snippet to insert it at the caret or replace a selection. Formula snippets include inline math delimiters.
+New documents include a worked example. Open UTF-8 .tex files with Command-O. Click a snippet to insert it at the caret or replace a selection. Mathematics snippets insert fragments inside an existing math expression. Use Inline math or Display math under Structure to start a new expression.
+
+## Projects
+
+Choose **Create new project** in the welcome window, select a parent directory, and name the new folder. Select whole sections or individual formulas. Nitrile writes a project file named `Nitrile` and a `main.tex` with the selected packages and options. The initial `\null` makes the blank page render before you add text.
+
+**Open Project** also accepts existing folders. If the configuration is missing, choose formulas and add any required packages to your source manually. Nitrile leaves existing files alone. It opens main.tex first, then the first top-level LaTeX file in filename order, or an untitled editor if neither exists. Nitrile remembers a unique set of active project folders separately from recent projects. **File → Close Project** removes that project from startup restoration and returns to Welcome. Closing a window keeps the project active. Closing the last window quits Nitrile so the next launch restores active projects.
+
+A cold launch opens one document window per active project. Welcome appears if no projects can be restored. Launching Nitrile again while it is running opens or focuses a single Welcome window without restoring projects again.
+
+The build generates Swift literals from `StaticData/snippets.json` with the Xcode Python 3 interpreter. Keep symbols unique across sections. Each built-in ID is the lowercase SHA-256 digest of the symbol’s UTF-8 bytes. Changing a symbol creates a new ID. Names use language codes with English fallback.
+
+To add custom shortcuts, edit the project's Nitrile file, keeping its existing formulas string. Replace the empty custom object with entries like the one below. Reopen the project or use Refresh in the file explorer after saving. Custom dependencies are ignored.
+
+```json
+{
+  "formulas": "",
+  "custom": {
+    "ℝ": {
+      "name": { "en": "Real numbers", "es": "Números reales" },
+      "latex": "\\mathbb{R}"
+    }
+  }
+}
+```
+
+Run the project tests with `bash Scripts/test-projects.sh`. Add `--snippets` to compile each built-in snippet with its declared packages and then compile the full catalog together using pdfLaTeX.
+
+## Editing and compiling
 
 Command-R builds a snapshot twice with pdfLaTeX. Each pass has a 60-second timeout. Save beside your graphics and included files so relative paths resolve. The preview retains the last successful PDF on errors. Export it from the preview toolbar.
 
-Command-backtick toggles the bottom panel. Restart the shell after Save As to switch to the new folder. The shell runs as your user. Only compile trusted documents. Shell escape is disabled, but the app is unsandboxed.
+Command-backtick toggles the bottom panel. The terminal starts in the explorer’s root folder. Changing that root restarts the shell. An untitled document with no selected folder shows a folder picker prompt instead. The shell runs as your user. Only compile trusted documents. Shell escape is disabled, but the app is unsandboxed.
 
 Run the compiler smoke tests from the project root with
 
-    swiftc Nitrile/Diagnostics.swift Nitrile/Compiler.swift Tests/main.swift -o /tmp/nitrile-check && /tmp/nitrile-check
+    swiftc Nitrile/Domain/Diagnostics.swift Nitrile/Infrastructure/LaTeX/Compiler.swift Tests/main.swift -o /tmp/nitrile-check && /tmp/nitrile-check
 
 Run the highlighting, editing and undo checks in light and dark mode with
 
-    swiftc Nitrile/Diagnostics.swift Nitrile/EditorMarks.swift Nitrile/SourceEditor.swift Tests/Editor/main.swift -o /tmp/nit-editor-test && /tmp/nit-editor-test
+    swiftc Nitrile/Domain/Diagnostics.swift Nitrile/Features/Editor/*.swift Nitrile/Infrastructure/Completion/*.swift Tests/Editor/main.swift -o /tmp/nit-editor-test && /tmp/nit-editor-test
 
-The sidebar switcher keeps snippets on the left and project files on the right. The file browser defaults to the saved document’s folder. Use the ellipsis menu to browse another folder or show hidden items. Choosing a folder changes the browser only. Refresh reloads directory listings. Select a UTF-8 source file to edit it in the same window. Save or cancel if prompted before switching. The explorer stays rooted at the project folder. Selecting a PDF or supported image shows a Quick Look preview over the editor. Use the close button to return to the source. Right-click any entry to reveal it in Finder.
+The sidebar switcher shows formulas, project files, and Git history. Formulas are hidden while browsing a read-only commit. The file browser defaults to the saved document’s folder. Use the ellipsis menu to browse another folder or show hidden items. Choosing a folder opens that project in a document window with its own terminal. Compilation still resolves relative paths from the source document. Refresh reloads directory listings. Select a UTF-8 source file to edit it in the same window. Save or cancel if prompted before switching. The explorer stays rooted at the project folder. Selecting a PDF or supported image shows a Quick Look preview over the editor. Use the close button to return to the source. Right-click any entry to reveal it in Finder.
+
+## Git history
+
+Open Version History with the branch icon. Nitrile uses the local Git executable at /usr/bin/git. Choose a local or remote-tracking branch and search by commit subject or hash. Changing the branch in this view only changes which history is displayed.
+
+Select a commit to browse all files tracked at that revision under the project folder. The editor shows historical text as read-only, with line numbers and syntax highlighting. Images and PDFs open from the historical data. Files over 32 MiB show a size notice. Switch back to Version History for the selected commit’s diff. **Back to working copy** returns to your live document, including unsaved edits. Nitrile never checks out a commit or stages files.
+
+Run the Git tests with
+
+    swiftc Nitrile/Domain/GitModels.swift Nitrile/Infrastructure/Git/GitRepository.swift Tests/Git/main.swift -o /tmp/nitrile-git-check && /tmp/nitrile-git-check
+
+## Localization
+
+Open Nitrile/Localizable.xcstrings in Xcode. English is the source language. Use the catalog’s + button to add Spanish (es) when ready. Xcode extracts SwiftUI strings and String(localized:) during builds. Preserve the format placeholders and LaTeX commands in the sample. Snippet and section names live in `StaticData/snippets.json`. The error and warning counts use plural variations. The optional TexLab client’s log message is managed manually in the catalog because the package is built separately. Output from external tools and user documents stays in its original language.
 
 ## Layout restoration
 
@@ -39,7 +81,7 @@ Nitrile saves the last active window’s layout in macOS preferences as you work
 
 Run the layout tests with
 
-    swiftc Nitrile/WorkspaceLayout.swift Tests/Layout/main.swift -o /tmp/nit-layout-unit && /tmp/nit-layout-unit
+    swiftc Nitrile/Features/Workspace/WorkspaceLayout.swift Tests/Layout/main.swift -o /tmp/nit-layout-unit && /tmp/nit-layout-unit
 
 ## Line numbers and diagnostics
 
@@ -64,3 +106,13 @@ The first enabled build needs network access. SwiftPM resolves the pinned Langua
 To run the server and GUI smoke tests after the Debug build above, use a logged-in macOS session.
 
     bash Scripts/test-autocomplete.sh build
+
+## Swift source layout
+
+The Nitrile target uses Xcode’s synchronized folders. Keep code in the feature that owns it unless multiple features share it.
+
+- `Nitrile/App` defines scenes, launch and reopen behavior, project launching, and commands.
+- `Nitrile/Domain` holds the project, formula, diagnostic, and Git value types.
+- `Nitrile/Features` groups views with their presentation models. For example, `BuildModel` tracks requests and diagnostics while `Workspace` connects the results to the PDF preview and console.
+- `Nitrile/Infrastructure` handles storage, document operations, filesystem access, Git, pdfLaTeX, and the optional completion provider.
+- `Nitrile/Shared/UI` holds reusable SwiftUI controls and styles.

@@ -4,6 +4,7 @@ let suite = "dev.nitrile.layout-tests." + UUID().uuidString
 let defaults = UserDefaults(suiteName: suite)!
 defer { defaults.removePersistentDomain(forName: suite) }
 precondition(WorkspaceLayout.load(from: defaults) == WorkspaceLayout())
+precondition(ConsoleTab.allCases == [.problems, .log, .terminal])
 var layout = WorkspaceLayout()
 layout.files = true
 layout.terminal = false

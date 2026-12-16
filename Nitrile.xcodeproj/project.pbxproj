@@ -5,7 +5,7 @@
  objects = {
  000000000000000000000053 = {isa = PBXShellScriptBuildPhase; alwaysOutOfDate = 1; files = (); name = "Prepare optional autocomplete"; shellPath = /bin/bash; shellScript = "bash \"$SRCROOT/Scripts/autocomplete.sh\""; };
  000000000000000000000054 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Autocomplete.xcconfig; sourceTree = "<group>"; };
- 000000000000000000000041 = {isa = PBXProject; mainGroup = 000000000000000000000042; productRefGroup = 000000000000000000000043; buildConfigurationList = 000000000000000000000044; targets = (000000000000000000000045,); packageReferences = (000000000000000000000046,); preferredProjectObjectVersion = 77; developmentRegion = en; knownRegions = (en, Base); };
+ 000000000000000000000041 = {isa = PBXProject; mainGroup = 000000000000000000000042; productRefGroup = 000000000000000000000043; buildConfigurationList = 000000000000000000000044; targets = (000000000000000000000045,); packageReferences = (000000000000000000000046,); preferredProjectObjectVersion = 77; developmentRegion = en; knownRegions = (en, Base, es); };
  000000000000000000000042 = {isa = PBXGroup; children = (000000000000000000000054,000000000000000000000047,000000000000000000000043,); sourceTree = "<group>"; };
  000000000000000000000043 = {isa = PBXGroup; children = (000000000000000000000048,); name = Products; sourceTree = "<group>"; };
  000000000000000000000047 = {isa = PBXFileSystemSynchronizedRootGroup; path = Nitrile; sourceTree = "<group>"; };
@@ -21,8 +21,8 @@
  000000000000000000000049 = {isa = XCConfigurationList; buildConfigurations = (000000000000000000000051,000000000000000000000052,); defaultConfigurationName = Release; };
  00000000000000000000004F = {isa = XCBuildConfiguration; name = Debug; buildSettings = { SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; };
  000000000000000000000050 = {isa = XCBuildConfiguration; name = Release; buildSettings = {}; };
- 000000000000000000000051 = {isa = XCBuildConfiguration; baseConfigurationReference = 000000000000000000000054; name = Debug; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 26.0; PRODUCT_BUNDLE_IDENTIFIER = dev.nitrile.editor; SWIFT_VERSION = 5.0; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Info.plist; CODE_SIGN_IDENTITY = "-"; PRODUCT_NAME = Nitrile; }; };
- 000000000000000000000052 = {isa = XCBuildConfiguration; baseConfigurationReference = 000000000000000000000054; name = Release; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 26.0; PRODUCT_BUNDLE_IDENTIFIER = dev.nitrile.editor; SWIFT_VERSION = 5.0; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Info.plist; CODE_SIGN_IDENTITY = "-"; PRODUCT_NAME = Nitrile; }; };
+ 000000000000000000000051 = {isa = XCBuildConfiguration; baseConfigurationReference = 000000000000000000000054; name = Debug; buildSettings = { SWIFT_EMIT_LOC_STRINGS = YES; ALWAYS_SEARCH_USER_PATHS = NO; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 26.0; PRODUCT_BUNDLE_IDENTIFIER = dev.nitrile.editor; SWIFT_VERSION = 5.0; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Info.plist; CODE_SIGN_IDENTITY = "-"; PRODUCT_NAME = Nitrile; }; };
+ 000000000000000000000052 = {isa = XCBuildConfiguration; baseConfigurationReference = 000000000000000000000054; name = Release; buildSettings = { SWIFT_EMIT_LOC_STRINGS = YES; ALWAYS_SEARCH_USER_PATHS = NO; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 26.0; PRODUCT_BUNDLE_IDENTIFIER = dev.nitrile.editor; SWIFT_VERSION = 5.0; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Info.plist; CODE_SIGN_IDENTITY = "-"; PRODUCT_NAME = Nitrile; }; };
  };
  rootObject = 000000000000000000000041;
 }

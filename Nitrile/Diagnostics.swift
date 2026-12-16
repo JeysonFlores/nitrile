@@ -10,10 +10,11 @@ struct Problem: Hashable {
     var warning = false
     var origin = "pdfLaTeX"
     var logLine: String?
+    var command: String?
 
     var location: String {
-        let name = file?.lastPathComponent ?? "Untitled"
-        return line.map { "\(name):\($0)" } ?? name
+        let name = file?.lastPathComponent ?? String(localized: "Untitled")
+        return line.map { String(localized: "\(name) · Line \($0)") } ?? name
     }
 
     func belongs(to url: URL?) -> Bool {
@@ -92,6 +93,7 @@ enum CompilerDiagnostics {
                    let context = rows.dropFirst(i + 1).prefix(8).first(where: { $0.hasPrefix("l.\(number) ") }),
                    let command = context.firstMatch(of: #/\\[a-zA-Z@]+$/#) {
                     let token = String(command.0)
+                    issue.command = token
                     let found = text.range(of: token, range: range)
                     if found.location != NSNotFound {
                         issue.start = found.location - range.location

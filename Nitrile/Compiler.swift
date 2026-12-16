@@ -17,7 +17,7 @@ enum Compiler {
         let path = "/Library/TeX/texbin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
         guard let engine = path.split(separator: ":").map({ "\($0)/pdflatex" })
             .first(where: fm.isExecutableFile(atPath:)) else {
-            return BuildResult(pdf: nil, log: "Install MacTeX or BasicTeX to use pdfLaTeX.")
+            return BuildResult(pdf: nil, log: String(localized: "Install MacTeX or BasicTeX to use pdfLaTeX."))
         }
         var log = ""
         var problems: [Problem] = []
@@ -38,13 +38,13 @@ enum Compiler {
             task.waitUntilExit()
             timeout.cancel()
             let output = String(decoding: data, as: UTF8.self)
-            log += "pdfLaTeX · Pass \(pass)\n" + output.suffix(100_000)
+            log += String(localized: "pdfLaTeX · Pass \(pass)") + "\n" + output.suffix(100_000)
             // Ignore first-pass warnings that resolve on the second pass.
             problems = CompilerDiagnostics.parse(output, input: input, file: file, source: source)
             if task.terminationStatus != 0 {
                 if !problems.contains(where: { !$0.warning }) {
                     let message = output.components(separatedBy: "\n").first { $0.hasPrefix("! ") }
-                    problems.append(Problem(file: file, message: message ?? "Compilation failed. See Build log."))
+                    problems.append(Problem(file: file, message: message ?? String(localized: "Compilation failed. See Build log.")))
                 }
                 return BuildResult(pdf: nil, log: log, problems: problems)
             }

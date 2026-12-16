@@ -15,6 +15,7 @@ let file = dir.appendingPathComponent("main.tex")
 let invalid = try Compiler.render(source, file: file)
 let issue = invalid.problems.first!
 precondition(issue.line == 3 && issue.belongs(to: file) && !issue.warning, invalid.log)
+precondition(issue.command == "\\badcommand")
 let range = SourceLines(source).range(for: issue, in: source as NSString)!
 precondition((source as NSString).substring(with: range) == "\\badcommand", invalid.log)
 let warning = try Compiler.render(source.replacingOccurrences(of: "\\badcommand", with: "\\ref{missing}"), file: file)

@@ -4,7 +4,7 @@ import PDFKit
 
 struct Manuscript: FileDocument {
     static let readableContentTypes = [UTType(importedAs: "dev.nitrile.latex-source", conformingTo: .plainText)]
-    var source = #"""
+    var source = String(localized: #"""
     \documentclass[11pt]{article}
     \usepackage{amsmath,amssymb,graphicx}
     \usepackage[margin=1in]{geometry}
@@ -34,7 +34,7 @@ struct Manuscript: FileDocument {
     Since the integrand is positive, $I>0$.
 
     \end{document}
-    """#
+    """#, comment: "Sample LaTeX document. Translate the prose and keep the LaTeX commands intact.")
     init() {}
     init(configuration: ReadConfiguration) throws {
         guard let bytes = configuration.file.regularFileContents,
@@ -70,13 +70,16 @@ struct Workspace: View {
     @State private var selection = SourceSelection()
     @State private var pdf = PDFView()
     @State private var running = false
-    @State private var status = "Ready"
+    @State private var status = BuildStatus.ready
     @State private var rendered: String?
-    @State private var log = "Press ⌘R to compile with pdfLaTeX."
+    @State private var log = String(localized: "Press ⌘R to compile with pdfLaTeX.")
     @State private var layout = WorkspaceLayout.load()
     @State private var session = UUID()
     @State private var started = false
     @State private var folder: URL?
+    private var projectDirectory: URL? {
+        (folder ?? file?.deletingLastPathComponent())?.standardizedFileURL
+    }
     @State private var asset: URL?
     @State private var switching = false
     @State private var generation = UUID()
@@ -87,13 +90,13 @@ struct Workspace: View {
     var body: some View {
         HStack(spacing: 0) {
             if layout.sidebar {
-                ProjectSidebar(file: file, insert: { snippet in
+                ProjectSidebar(root: projectDirectory, file: file, insert: { snippet in
                     asset = nil
                     selection.insert(snippet)
-                }, files: $layout.files, folder: $folder, selectFile: selectFile, asset: asset)
+                }, files: $layout.files, folder: $folder, chooseFolder: chooseFolder, selectFile: selectFile, asset: asset)
                 .disabled(switching)
                 .frame(width: layout.sidebarWidth)
-                PaneDivider(vertical: true, position: layout.sidebarWidth, label: "Sidebar width") {
+                PaneDivider(vertical: true, position: layout.sidebarWidth, label: String(localized: "Sidebar width")) {
                     layout.sidebarWidth = min(240, max(190, $0))
                 }
             }
@@ -107,7 +110,7 @@ struct Workspace: View {
                     HStack(spacing: 0) {
                         editor.frame(width: layout.preview ? editorWidth : workspace.size.width)
                         if layout.preview {
-                            PaneDivider(vertical: true, position: editorWidth, label: "Editor width") {
+                            PaneDivider(vertical: true, position: editorWidth, label: String(localized: "Editor width")) {
                                 layout.editorFraction = min(width - 280, max(270, $0)) / width
                             }
                             preview.frame(maxWidth: .infinity)
@@ -115,7 +118,7 @@ struct Workspace: View {
                     }
                     .frame(maxHeight: .infinity)
                     if layout.console {
-                        PaneDivider(vertical: false, position: height - consoleHeight, label: "Console divider") {
+                        PaneDivider(vertical: false, position: height - consoleHeight, label: String(localized: "Console divider")) {
                             layout.consoleHeight = min(maxConsole, max(110, height - $0))
                         }
                     }
@@ -142,7 +145,7 @@ struct Workspace: View {
             }
             ToolbarItem {
                 Button(action: compile) {
-                    Label(running ? "Compiling" : "Compile", systemImage: "play.fill")
+                    Label(running ? String(localized: "Compiling") : String(localized: "Compile"), systemImage: "play.fill")
                         .labelStyle(.titleAndIcon)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
@@ -175,7 +178,7 @@ struct Workspace: View {
         VStack(spacing: 0) {
             HStack {
                 Label {
-                    Text((asset ?? file)?.lastPathComponent ?? "Source")
+                    Text((asset ?? file)?.lastPathComponent ?? String(localized: "Source"))
                         .fontWeight(.thin)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -188,7 +191,7 @@ struct Workspace: View {
                         .labelStyle(.iconOnly).help("Back to source")
                 } else {
                     if running { ProgressView().controlSize(.small) }
-                    Text(running ? "Compiling…" : status).foregroundStyle(.secondary)
+                    Text(running ? String(localized: "Compiling…") : status.title).foregroundStyle(.secondary)
                 }
             }.padding(.horizontal).frame(height: 42)
             Divider()
@@ -213,10 +216,10 @@ struct Workspace: View {
                             Text("Out of date").font(.caption).foregroundStyle(.secondary)
                         }
                     }.fixedSize()
-                    Text(stale ? "Out of date" : "Preview").fontWeight(stale ? .bold : .thin).fixedSize()
+                    Text(stale ? String(localized: "Out of date") : String(localized: "Preview")).fontWeight(stale ? .bold : .thin).fixedSize()
                     Image(systemName: stale ? "clock.badge.exclamationmark" : "doc.richtext")
                         .fontWeight(stale ? .regular : .thin)
-                        .help(stale ? "Preview is out of date" : "Preview")
+                        .help(stale ? String(localized: "Preview is out of date") : String(localized: "Preview"))
                 }
                 Spacer(minLength: 0)
                 ControlGroup {
@@ -236,7 +239,7 @@ struct Workspace: View {
             Color.panelBackground.overlay {
                 Preview(view: pdf).opacity(rendered == nil ? 0 : 1)
                 if rendered == nil {
-                    ContentUnavailableView(running ? "Rendering…" : "Compile to preview",
+                    ContentUnavailableView(running ? String(localized: "Rendering…") : String(localized: "Compile to preview"),
                                            systemImage: "doc.richtext")
                 }
             }
@@ -246,20 +249,17 @@ struct Workspace: View {
     var panel: some View {
         VStack(spacing: 0) {
             HStack {
-                SlidingSwitch(selection: $layout.tab, options: ConsoleTab.allCases, width: 96) { tab in
-                    if tab == .problems && !issues.isEmpty {
-                        Text("Problems (\(issues.count))").lineLimit(1).minimumScaleFactor(0.8)
-                    } else {
-                        Text(tab.rawValue)
-                    }
+                SlidingSwitch(selection: $layout.tab, options: ConsoleTab.allCases, accented: false) { tab in
+                    Text(tab.title).lineLimit(1).minimumScaleFactor(0.8)
                 }
+                .frame(width: 264)
                 Spacer()
-                if layout.tab == .terminal {
+                if layout.tab == .terminal, projectDirectory != nil {
                     Button { session = UUID() } label: {
                         Image(systemName: "arrow.clockwise").frame(width: 24, height: 24)
                     }
                         .accessibilityLabel("Restart shell")
-                        .help("Restart shell in document folder")
+                        .help("Restart shell in project folder")
                 }
                 Button { layout.console = false } label: {
                     Image(systemName: "xmark").frame(width: 24, height: 24)
@@ -268,22 +268,41 @@ struct Workspace: View {
                 .help("Hide panel")
             }
             .buttonStyle(.borderless)
-            .padding(.horizontal, 16)
-            .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 42, maxHeight: 42)
+            Divider().padding(.horizontal, 12)
             Color.clear.overlay {
-                Shell(directory: file?.deletingLastPathComponent()).id(session)
-                    .opacity(layout.tab == .terminal ? 1 : 0)
-                    .allowsHitTesting(layout.tab == .terminal)
-                    .accessibilityHidden(layout.tab != .terminal)
+                if let projectDirectory {
+                    Shell(directory: projectDirectory)
+                        .id(projectDirectory).id(session)
+                        .opacity(layout.tab == .terminal ? 1 : 0)
+                        .allowsHitTesting(layout.tab == .terminal)
+                        .accessibilityHidden(layout.tab != .terminal)
+                } else if layout.tab == .terminal {
+                    HStack {
+                        Text("Open a folder to start the terminal.").foregroundStyle(.secondary)
+                        Button("Choose Folder…", action: chooseFolder)
+                    }
+                }
                 if layout.tab == .log {
                     BuildLog(log: log, issues: buildIssues, navigate: navigate)
                 } else if layout.tab == .problems {
-                    ProblemsPanel(issues: issues, navigate: navigate)
+                    ProblemsPanel(issues: issues, failed: status == .failed && !buildIssues.isEmpty,
+                                  hasPreview: rendered != nil, navigate: navigate)
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: layout.tab)
         }
         .background(Color.panelBackground)
+    }
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.prompt = String(localized: "Choose Folder")
+        panel.directoryURL = projectDirectory
+        if panel.runModal() == .OK { folder = panel.url }
     }
 
     func compile() {
@@ -306,7 +325,7 @@ struct Workspace: View {
                     pdf.document = output
                     if let target = output.page(at: min(page, output.pageCount) - 1) { pdf.go(to: target) }
                     rendered = snapshot
-                    status = "Compiled"
+                    status = .compiled
                     return
                 }
             } catch {
@@ -317,7 +336,7 @@ struct Workspace: View {
             if snapshot == document.source && buildIssues.isEmpty {
                 buildIssues = [Problem(file: url, message: String(log.suffix(300)))]
             }
-            status = "Build failed"
+            status = .failed
             layout.tab = buildIssues.isEmpty ? .log : .problems
             layout.console = true
         }
@@ -326,7 +345,7 @@ struct Workspace: View {
     func export() {
         let save = NSSavePanel()
         save.allowedContentTypes = [.pdf]
-        save.nameFieldStringValue = (file?.deletingPathExtension().lastPathComponent ?? "Untitled") + ".pdf"
+        save.nameFieldStringValue = (file?.deletingPathExtension().lastPathComponent ?? String(localized: "Untitled")) + ".pdf"
         if save.runModal() == .OK, let url = save.url, pdf.document?.write(to: url) != true {
             NSAlert(error: CocoaError(.fileWriteUnknown)).runModal()
         }
@@ -384,9 +403,9 @@ extension Workspace {
                 view.unmarkText()
                 if native.isDocumentEdited {
                     let prompt = NSAlert()
-                    prompt.messageText = "Save changes to “\(native.displayName ?? "Untitled")” before switching?"
-                    prompt.addButton(withTitle: "Save")
-                    prompt.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+                    prompt.messageText = String(localized: "Save changes to “\(native.displayName ?? String(localized: "Untitled"))” before switching?")
+                    prompt.addButton(withTitle: String(localized: "Save"))
+                    prompt.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
                     guard prompt.runModal() == .alertFirstButtonReturn else { return }
                     let destination: URL
                     if let existing = native.fileURL {
@@ -394,7 +413,7 @@ extension Workspace {
                     } else {
                         let panel = NSSavePanel()
                         panel.allowedContentTypes = Manuscript.readableContentTypes
-                        panel.nameFieldStringValue = "Untitled.tex"
+                        panel.nameFieldStringValue = String(localized: "Untitled") + ".tex"
                         guard panel.runModal() == .OK, let chosen = panel.url else { return }
                         destination = chosen
                     }
@@ -403,7 +422,7 @@ extension Workspace {
                 }
 
                 // Reuse the window's document so native Save, autosave and the title follow the editor.
-                let root = folder ?? file?.deletingLastPathComponent()
+                let root = projectDirectory
                 try native.revert(toContentsOf: url, ofType: type)
                 folder = root
                 native.fileURL = url
@@ -416,8 +435,8 @@ extension Workspace {
                 running = false
                 rendered = nil
                 pdf.document = nil
-                status = "Ready"
-                log = "Press ⌘R to compile with pdfLaTeX."
+                status = .ready
+                log = String(localized: "Press ⌘R to compile with pdfLaTeX.")
                 view.setSelectedRange(NSRange(location: 0, length: 0))
                 view.scrollToBeginningOfDocument(nil)
                 view.window?.makeFirstResponder(view)

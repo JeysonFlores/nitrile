@@ -71,7 +71,7 @@ struct EditorSettings: View {
                 Stepper("\(size) pt", value: $size, in: EditorFont.sizes)
                     .monospacedDigit().fixedSize()
             }
-            Text(#"\section{A}"#)
+            Text(verbatim: #"\section{A}"#)
                 .font(Font(EditorFont.resolve(family: family, size: size)))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)

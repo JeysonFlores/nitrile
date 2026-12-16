@@ -120,7 +120,7 @@ public final class CompletionController {
             } catch {
                 if !Task.isCancelled {
                     self?.stop()
-                    NSLog("TexLab completion unavailable: %@", error.localizedDescription)
+                    NSLog("%@", String(localized: "TexLab completion unavailable: \(error.localizedDescription)"))
                 }
             }
         }

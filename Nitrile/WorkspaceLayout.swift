@@ -1,9 +1,15 @@
 import SwiftUI
 
 enum ConsoleTab: String, Codable, CaseIterable {
-    case terminal = "Terminal"
-    case log = "Build log"
-    case problems = "Problems"
+    case problems, log, terminal
+
+    var title: String {
+        switch self {
+        case .problems: String(localized: "Problems")
+        case .log: String(localized: "Build log")
+        case .terminal: String(localized: "Terminal")
+        }
+    }
 }
 
 struct WorkspaceLayout: Codable, Equatable {
@@ -23,7 +29,7 @@ struct WorkspaceLayout: Codable, Equatable {
     }
     var sidebarWidth: CGFloat = 210
     var editorFraction: CGFloat = 0.5
-    var consoleHeight: CGFloat = 175
+    var consoleHeight: CGFloat = 216
     var windowFrame: CGRect?
 
     private static let key = "workspace.layout.v1"

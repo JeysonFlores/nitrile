@@ -9,12 +9,11 @@ extension Color {
 
 struct Shell: NSViewRepresentable {
     @Environment(\.colorScheme) private var colorScheme
-    let directory: URL?
+    let directory: URL
     func makeNSView(context: Context) -> LocalProcessTerminalView {
         let view = LocalProcessTerminalView(frame: NSRect(x: 0, y: 0, width: 800, height: 160))
         view.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
-        let cwd = directory ?? FileManager.default.homeDirectoryForCurrentUser
-        view.startProcess(executable: "/bin/zsh", args: ["-c", "cd -- \"$1\" && exec /bin/zsh -l", "zsh", cwd.path])
+        view.startProcess(executable: "/bin/zsh", args: ["-l"], currentDirectory: directory.path)
         return view
     }
     func updateNSView(_ view: LocalProcessTerminalView, context: Context) {
@@ -51,68 +50,98 @@ struct Preview: NSViewRepresentable {
 struct Library: View {
     let insert: (String) -> Void
     @Binding var query: String
-    private let groups: [(String, [(String, String, String)])] = [
-        ("Structure", [
-            ("§", "Section", #"\section{Title}"#),
-            ("¶", "Subsection", #"\subsection{Title}"#),
-            ("•", "Bullet list", "\\begin{itemize}\n  \\item First item\n\\end{itemize}"),
-            ("▦", "Table", "\\begin{tabular}{ll}\n  A & B \\\\\n  C & D\n\\end{tabular}"),
-            ("▧", "Image", #"\includegraphics[width=\linewidth]{image.pdf}"#)
+
+    private struct Snippet: Identifiable {
+        let symbol: String
+        let name: String
+        let preview: String
+        let code: String
+        var id: String { symbol }
+
+        init(_ symbol: String, _ name: String, _ preview: String, _ code: String) {
+            self.symbol = symbol
+            self.name = name
+            self.preview = preview
+            self.code = code
+        }
+
+        func matches(_ query: String) -> Bool {
+            query.isEmpty || [name, symbol, preview, code].contains { $0.localizedCaseInsensitiveContains(query) }
+        }
+    }
+
+    private struct Group: Identifiable {
+        let id: String
+        let title: String
+        let items: [Snippet]
+    }
+
+    private static let groups = [
+        Group(id: "Structure", title: String(localized: "Structure"), items: [
+            Snippet("§", String(localized: "Section"), #"\section{}"#, String(localized: #"\section{Title}"#, comment: "Translate the placeholder text only. Preserve LaTeX markup.")),
+            Snippet("¶", String(localized: "Subsection"), #"\subsection{}"#, String(localized: #"\subsection{Title}"#, comment: "Translate the placeholder text only. Preserve LaTeX markup.")),
+            Snippet("•", String(localized: "Bullet list"), #"\begin{itemize}"#, String(localized: "\\begin{itemize}\n  \\item First item\n\\end{itemize}", comment: "Translate the placeholder text only. Preserve LaTeX markup.")),
+            Snippet("▦", String(localized: "Table"), #"\begin{tabular}"#, "\\begin{tabular}{ll}\n  A & B \\\\\n  C & D\n\\end{tabular}"),
+            Snippet("▧", String(localized: "Image"), #"\includegraphics{}"#, #"\includegraphics[width=\linewidth]{image.pdf}"#)
         ]),
-        ("Mathematics", [
-            ("½", "Fraction", #"\frac{a}{b}"#),
-            ("√", "Square root", #"\sqrt{x}"#),
-            ("∑", "Summation", #"\sum_{i=1}^{n} i"#),
-            ("∫", "Integral", #"\int_a^b f(x)\,dx"#),
-            ("∞", "Limit", #"\lim_{x\to\infty} f(x)"#),
-            ("∂", "Derivative", #"\frac{\partial f}{\partial x}"#),
-            ("[ ]", "Matrix", #"\begin{bmatrix}a & b \\ c & d\end{bmatrix}"#),
-            ("±", "Quadratic formula", #"x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}"#),
-            ("π", "Euler’s identity", #"e^{i\pi}+1=0"#)
+        Group(id: "Mathematics", title: String(localized: "Mathematics"), items: [
+            Snippet("½", String(localized: "Fraction"), #"\frac{}{}"#, #"$\frac{a}{b}$"#),
+            Snippet("√", String(localized: "Square root"), #"\sqrt{}"#, #"$\sqrt{x}$"#),
+            Snippet("∑", String(localized: "Summation"), #"\sum"#, #"$\sum_{i=1}^{n} i$"#),
+            Snippet("∫", String(localized: "Integral"), #"\int"#, #"$\int_a^b f(x)\,dx$"#),
+            Snippet("∞", String(localized: "Limit"), #"\lim"#, #"$\lim_{x\to\infty} f(x)$"#),
+            Snippet("∂", String(localized: "Derivative"), #"\partial"#, #"$\frac{\partial f}{\partial x}$"#),
+            Snippet("[ ]", String(localized: "Matrix"), "matrix", #"$\begin{bmatrix}a & b \\ c & d\end{bmatrix}$"#),
+            Snippet("±", String(localized: "Quadratic formula"), #"\frac{-b\pm\sqrt{…}}{2a}"#, #"$x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}$"#),
+            Snippet("π", String(localized: "Euler’s identity"), #"e^{i\pi}+1=0"#, #"$e^{i\pi}+1=0$"#)
         ]),
-        ("Formatting", [
-            ("B", "Bold", #"\textbf{text}"#),
-            ("𝑖", "Italic", #"\textit{text}"#),
-            ("⌘", "Code", #"\texttt{code}"#)
+        Group(id: "Formatting", title: String(localized: "Formatting"), items: [
+            Snippet("B", String(localized: "Bold"), #"\textbf{}"#, String(localized: #"\textbf{text}"#, comment: "Translate the placeholder text only. Preserve LaTeX markup.")),
+            Snippet("𝑖", String(localized: "Italic"), #"\textit{}"#, String(localized: #"\textit{text}"#, comment: "Translate the placeholder text only. Preserve LaTeX markup.")),
+            Snippet("⌘", String(localized: "Code"), #"\texttt{}"#, String(localized: #"\texttt{code}"#, comment: "Translate the placeholder text only. Preserve LaTeX markup."))
         ])
     ]
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField("Find a snippet", text: $query)
-                .textFieldStyle(.roundedBorder)
-                .padding(.horizontal, 16)
-                .frame(height: 42)
-            Divider()
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Filter snippets", text: $query).textFieldStyle(.plain)
+            }
+            .padding(.horizontal, 9).frame(height: 29)
+            .background(Color.panelBackground, in: RoundedRectangle(cornerRadius: 6))
+            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.primary.opacity(0.13)) }
+            .padding(.horizontal, 12).padding(.bottom, 7)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(groups.indices, id: \.self) { index in
-                        let group = groups[index]
-                        let rows = group.1.filter { query.isEmpty || $0.1.localizedCaseInsensitiveContains(query) || $0.2.localizedCaseInsensitiveContains(query) }
+                    ForEach(Self.groups) { group in
+                        let rows = group.items.filter { $0.matches(query) }
                         if !rows.isEmpty {
-                            SnippetSection(title: group.0, query: query) {
-                                ForEach(rows, id: \.1) { symbol, name, code in
-                                    Button { insert(index == 1 ? "$\(code)$" : code) } label: {
-                                        HStack(spacing: 10) {
-                                            Text(symbol).font(.system(size: 17, design: .serif))
+                            SnippetSection(id: group.id, title: group.title, query: query) {
+                                ForEach(rows) { item in
+                                    Button { insert(item.code) } label: {
+                                        HStack(spacing: 7) {
+                                            Text(verbatim: item.symbol).font(.system(size: 18))
                                                 .foregroundStyle(Color.accentColor).frame(width: 24)
-                                            Text(name)
-                                            Spacer()
-                                        }.frame(height: 30).padding(.horizontal, 6).contentShape(Rectangle())
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(item.name).lineLimit(1)
+                                                Text(verbatim: item.preview).font(.system(size: 11))
+                                                    .foregroundStyle(.secondary).lineLimit(1)
+                                            }
+                                            Spacer(minLength: 0)
+                                        }.frame(height: 40).padding(.horizontal, 5).contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
                                     .modifier(SidebarRowHover())
-                                    .help(code)
+                                    .help(item.code)
                                 }
                             }
                         }
                     }
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 14)
+                .padding(.horizontal, 8).padding(.bottom, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(Color.panelBackground)
         }
     }
 }
@@ -125,11 +154,11 @@ private struct SnippetSection<Content: View>: View {
     @State private var searchExpanded = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(title: String, query: String, @ViewBuilder content: () -> Content) {
+    init(id: String, title: String, query: String, @ViewBuilder content: () -> Content) {
         self.title = title
         self.query = query
         self.content = content()
-        _expanded = AppStorage(wrappedValue: true, "snippets.expanded.\(title)")
+        _expanded = AppStorage(wrappedValue: id == "Mathematics", "snippets.expanded.\(id)")
     }
 
     var body: some View {
@@ -161,7 +190,7 @@ private struct SnippetSection<Content: View>: View {
             }
             .buttonStyle(.plain)
             .modifier(SidebarRowHover())
-            .accessibilityValue(visible ? "Expanded" : "Collapsed")
+            .accessibilityValue(visible ? String(localized: "Expanded") : String(localized: "Collapsed"))
             if visible { content }
         }
         .onChange(of: query) { searchExpanded = true }
@@ -197,36 +226,50 @@ struct AssetPreview: NSViewRepresentable {
 struct SlidingSwitch<Option: Hashable, Segment: View>: View {
     @Binding var selection: Option
     let options: [Option]
-    let width: CGFloat
+    var accented = true
     @ViewBuilder let label: (Option) -> Segment
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var direction
-    private let spacing: CGFloat = 2
+
+    private func segment(_ value: Option) -> some View {
+        label(value)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+    }
 
     var body: some View {
-        HStack(spacing: spacing) {
+        HStack(spacing: 0) {
             ForEach(options, id: \.self) { value in
-                Button { selection = value } label: {
-                    label(value)
-                        .frame(width: width, height: 24)
-                        .foregroundStyle(selection == value ? Color.white : Color.secondary)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selection == value ? .isSelected : [])
+                Button { selection = value } label: { segment(value) }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selection == value ? .isSelected : [])
             }
         }
-        .background {
-            let index = CGFloat(options.firstIndex(of: selection) ?? 0)
-            let distance = (index - CGFloat(options.count - 1) / 2) * (width + spacing)
-            RoundedRectangle(cornerRadius: 6)
-                .fill(Color.accentColor)
-                .frame(width: width)
-                .offset(x: direction == .leftToRight ? distance : -distance)
-                .allowsHitTesting(false)
+        .foregroundStyle(.secondary)
+        .overlay {
+            // Reveal the selected ink only where the sliding background covers it.
+            HStack(spacing: 0) {
+                ForEach(options, id: \.self) { segment($0) }
+            }
+            .foregroundStyle(accented ? Color.white : Color.primary)
+            .background(accented ? Color.accentColor : Color(nsColor: .controlBackgroundColor)
+                .mix(with: .primary, by: 0.07))
+            .mask {
+                GeometryReader { proxy in
+                    let width = proxy.size.width / CGFloat(options.count)
+                    let index = options.firstIndex(of: selection) ?? 0
+                    let offset = direction == .leftToRight ? index : options.count - 1 - index
+                    RoundedRectangle(cornerRadius: 5)
+                        .frame(width: width)
+                        .position(x: width * (CGFloat(offset) + 0.5), y: proxy.size.height / 2)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: index)
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: selection)
-        .padding(3)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 9))
+        .frame(height: accented ? 26 : 25)
+        .padding(accented ? 3 : 0)
+        .background(.primary.opacity(accented ? 0.065 : 0), in: RoundedRectangle(cornerRadius: 8))
     }
 }

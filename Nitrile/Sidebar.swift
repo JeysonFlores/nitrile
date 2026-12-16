@@ -1,12 +1,14 @@
 import SwiftUI
 
 struct ProjectSidebar: View {
+    let root: URL?
     let file: URL?
     let insert: (String) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var files: Bool
     @State private var query = ""
     @Binding var folder: URL?
+    let chooseFolder: () -> Void
     let selectFile: (URL) -> Void
     let asset: URL?
     @State private var expanded: Set<URL> = []
@@ -14,16 +16,16 @@ struct ProjectSidebar: View {
     @State private var revision = 0
     var body: some View {
         VStack(spacing: 0) {
-            SlidingSwitch(selection: $files, options: [false, true], width: 50) { files in
-                let title = files ? "Project files" : "Formulas and snippets"
+            SlidingSwitch(selection: $files, options: [false, true]) { files in
+                let title = files ? String(localized: "Project files") : String(localized: "Formulas and snippets")
                 Image(systemName: files ? "folder" : "function")
+                    .font(.system(size: 16, weight: .light))
                     .accessibilityLabel(title).help(title)
             }
-            .frame(height: 42)
-            Divider()
+            .padding(.horizontal, 12).padding(.vertical, 10)
             ZStack {
                 if files {
-                    if let root = folder ?? file?.deletingLastPathComponent() {
+                    if let root {
                         browser(root)
                     } else {
                         VStack(spacing: 12) {
@@ -41,6 +43,7 @@ struct ProjectSidebar: View {
             .clipped()
             .animation(.easeInOut(duration: reduceMotion ? 0.12 : 0.2), value: files)
         }
+        .background(Color.panelBackground.mix(with: .primary, by: 0.04))
     }
 
     private func browser(_ root: URL) -> some View {
@@ -70,15 +73,6 @@ struct ProjectSidebar: View {
         }
         .onChange(of: root) { expanded.removeAll() }
         .onChange(of: showHidden) { revision += 1 }
-    }
-
-    private func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.prompt = "Choose Folder"
-        panel.directoryURL = folder ?? file?.deletingLastPathComponent()
-        if panel.runModal() == .OK { folder = panel.url }
     }
 
 }

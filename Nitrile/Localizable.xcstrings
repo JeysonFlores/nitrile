@@ -1,0 +1,348 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ · Line %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · Line %2$lld"
+          }
+        }
+      }
+    },
+    "%lld errors" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld error"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld errors"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld pt" : {
+
+    },
+    "%lld warnings" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld warning"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld warnings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Back to source" : {
+
+    },
+    "Bold" : {
+
+    },
+    "Build failed" : {
+
+    },
+    "Build log" : {
+
+    },
+    "Bullet list" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Choose Folder" : {
+
+    },
+    "Choose Folder…" : {
+
+    },
+    "Code" : {
+
+    },
+    "Collapsed" : {
+
+    },
+    "Compilation failed. See Build log." : {
+
+    },
+    "Compile" : {
+
+    },
+    "Compile to preview" : {
+
+    },
+    "Compiled" : {
+
+    },
+    "Compiling" : {
+
+    },
+    "Compiling…" : {
+
+    },
+    "Console divider" : {
+
+    },
+    "Derivative" : {
+
+    },
+    "Editor" : {
+
+    },
+    "Editor width" : {
+
+    },
+    "Empty folder" : {
+
+    },
+    "Error" : {
+
+    },
+    "Euler’s identity" : {
+
+    },
+    "Expanded" : {
+
+    },
+    "Export PDF" : {
+
+    },
+    "Filter snippets" : {
+
+    },
+    "Fit" : {
+
+    },
+    "Font" : {
+
+    },
+    "Font size" : {
+
+    },
+    "Formatting" : {
+
+    },
+    "Formulas and snippets" : {
+
+    },
+    "Fraction" : {
+
+    },
+    "Hide" : {
+
+    },
+    "Hide panel" : {
+
+    },
+    "Image" : {
+
+    },
+    "Install MacTeX or BasicTeX to use pdfLaTeX." : {
+
+    },
+    "Integral" : {
+
+    },
+    "Italic" : {
+
+    },
+    "Jump to source" : {
+
+    },
+    "Limit" : {
+
+    },
+    "Mathematics" : {
+
+    },
+    "Matrix" : {
+
+    },
+    "No problems reported" : {
+
+    },
+    "Open a folder to start the terminal." : {
+
+    },
+    "Out of date" : {
+
+    },
+    "Press ⌘R to compile with pdfLaTeX." : {
+
+    },
+    "Preview" : {
+
+    },
+    "Preview is out of date" : {
+
+    },
+    "Problems" : {
+
+    },
+    "Project files" : {
+
+    },
+    "Quadratic formula" : {
+
+    },
+    "Ready" : {
+
+    },
+    "Refresh" : {
+
+    },
+    "Refresh files" : {
+
+    },
+    "Rendering…" : {
+
+    },
+    "Reset to %lld pt" : {
+
+    },
+    "Restart shell" : {
+
+    },
+    "Restart shell in project folder" : {
+
+    },
+    "Reveal in Finder" : {
+
+    },
+    "Save" : {
+
+    },
+    "Save changes to “%@” before switching?" : {
+
+    },
+    "Save your document or choose a folder to browse its files." : {
+
+    },
+    "Section" : {
+
+    },
+    "Show Hidden Files" : {
+
+    },
+    "Show build log" : {
+
+    },
+    "Showing last successful PDF compilation" : {
+
+    },
+    "Sidebar width" : {
+
+    },
+    "Source" : {
+
+    },
+    "Square root" : {
+
+    },
+    "Structure" : {
+
+    },
+    "Subsection" : {
+
+    },
+    "Summation" : {
+
+    },
+    "System Monospaced" : {
+
+    },
+    "Table" : {
+
+    },
+    "Terminal" : {
+
+    },
+    "TexLab completion unavailable: %@" : {
+      "comment" : "Log message from the optional TexCompletion package. The argument is an error description.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TexLab completion unavailable: %@"
+          }
+        }
+      }
+    },
+    "Toggle sidebar" : {
+
+    },
+    "Undefined control sequence" : {
+
+    },
+    "Unrecognized command %@." : {
+
+    },
+    "Untitled" : {
+
+    },
+    "Use Document Folder" : {
+
+    },
+    "Warning" : {
+
+    },
+    "Zoom in" : {
+
+    },
+    "Zoom out" : {
+
+    },
+    "\\begin{itemize}\n  \\item First item\n\\end{itemize}" : {
+      "comment" : "Translate the placeholder text only. Preserve LaTeX markup."
+    },
+    "\\documentclass[11pt]{article}\n\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage[margin=1in]{geometry}\n\n\\title{The Gaussian Integral}\n\\author{Analysis Notes}\n\\date{}\n\n\\begin{document}\n\\maketitle\n\n\\section{A classic result}\nThe area under the Gaussian curve is\n\\[\n    I = \\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx\n      = \\sqrt{\\pi}.\n\\]\n\n\\section{Proof}\nSquaring the integral and switching to polar\ncoordinates gives\n\\begin{align*}\n    I^2 &= \\int_0^{2\\pi}\\int_0^\\infty\n           e^{-r^2} r\\,dr\\,d\\theta \\\\\n        &= 2\\pi \\cdot \\frac{1}{2} = \\pi.\n\\end{align*}\nSince the integrand is positive, $I>0$.\n\n\\end{document}" : {
+      "comment" : "Sample LaTeX document. Translate the prose and keep the LaTeX commands intact."
+    },
+    "\\section{Title}" : {
+      "comment" : "Translate the placeholder text only. Preserve LaTeX markup."
+    },
+    "\\subsection{Title}" : {
+      "comment" : "Translate the placeholder text only. Preserve LaTeX markup."
+    },
+    "\\textbf{text}" : {
+      "comment" : "Translate the placeholder text only. Preserve LaTeX markup."
+    },
+    "\\textit{text}" : {
+      "comment" : "Translate the placeholder text only. Preserve LaTeX markup."
+    },
+    "\\texttt{code}" : {
+      "comment" : "Translate the placeholder text only. Preserve LaTeX markup."
+    },
+    "pdfLaTeX · Pass %lld" : {
+
+    }
+  },
+  "version" : "1.0"
+}

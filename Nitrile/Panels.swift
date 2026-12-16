@@ -1,0 +1,120 @@
+import SwiftUI
+import PDFKit
+import Quartz
+import SwiftTerm
+
+struct Shell: NSViewRepresentable {
+    @Environment(\.colorScheme) private var colorScheme
+    let directory: URL?
+    func makeNSView(context: Context) -> LocalProcessTerminalView {
+        let view = LocalProcessTerminalView(frame: NSRect(x: 0, y: 0, width: 800, height: 160))
+        view.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        let cwd = directory ?? FileManager.default.homeDirectoryForCurrentUser
+        view.startProcess(executable: "/bin/zsh", args: ["-c", "cd -- \"$1\" && exec /bin/zsh -l", "zsh", cwd.path])
+        return view
+    }
+    func updateNSView(_ view: LocalProcessTerminalView, context: Context) {
+        let background: NSColor = colorScheme == .dark ? .black : .white
+        let foreground: NSColor = colorScheme == .dark ? .white : .black
+        guard view.nativeBackgroundColor != background || view.nativeForegroundColor != foreground else { return }
+        view.nativeBackgroundColor = background
+        view.nativeForegroundColor = foreground
+        view.caretColor = foreground
+        view.caretTextColor = background
+        view.layer?.backgroundColor = background.cgColor
+        view.needsDisplay = true
+    }
+    static func dismantleNSView(_ view: LocalProcessTerminalView, coordinator: ()) {
+        view.terminate()
+    }
+}
+
+struct Preview: NSViewRepresentable {
+    let view: PDFView
+    func makeNSView(context: Context) -> PDFView {
+        view.autoScales = true
+        view.displayMode = .singlePageContinuous
+        view.backgroundColor = .clear
+        return view
+    }
+    func updateNSView(_ view: PDFView, context: Context) {}
+}
+
+struct Library: View {
+    let insert: (String) -> Void
+    @Binding var query: String
+    private let groups: [(String, [(String, String, String)])] = [
+        ("Structure", [
+            ("§", "Section", #"\section{Title}"#),
+            ("¶", "Subsection", #"\subsection{Title}"#),
+            ("•", "Bullet list", "\\begin{itemize}\n  \\item First item\n\\end{itemize}"),
+            ("▦", "Table", "\\begin{tabular}{ll}\n  A & B \\\\\n  C & D\n\\end{tabular}"),
+            ("▧", "Image", #"\includegraphics[width=\linewidth]{image.pdf}"#)
+        ]),
+        ("Mathematics", [
+            ("½", "Fraction", #"\frac{a}{b}"#),
+            ("√", "Square root", #"\sqrt{x}"#),
+            ("∑", "Summation", #"\sum_{i=1}^{n} i"#),
+            ("∫", "Integral", #"\int_a^b f(x)\,dx"#),
+            ("∞", "Limit", #"\lim_{x\to\infty} f(x)"#),
+            ("∂", "Derivative", #"\frac{\partial f}{\partial x}"#),
+            ("[ ]", "Matrix", #"\begin{bmatrix}a & b \\ c & d\end{bmatrix}"#),
+            ("±", "Quadratic formula", #"x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}"#),
+            ("π", "Euler’s identity", #"e^{i\pi}+1=0"#)
+        ]),
+        ("Formatting", [
+            ("B", "Bold", #"\textbf{text}"#),
+            ("𝑖", "Italic", #"\textit{text}"#),
+            ("⌘", "Code", #"\texttt{code}"#)
+        ])
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TextField("Find a snippet", text: $query)
+                .textFieldStyle(.roundedBorder)
+                .padding(.horizontal, 16)
+                .frame(height: 42)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(groups.indices, id: \.self) { index in
+                        let group = groups[index]
+                        let rows = group.1.filter { query.isEmpty || $0.1.localizedCaseInsensitiveContains(query) || $0.2.localizedCaseInsensitiveContains(query) }
+                        if !rows.isEmpty {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(group.0).font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.secondary).padding(.leading, 8).padding(.bottom, 5)
+                                ForEach(rows, id: \.1) { symbol, name, code in
+                                    Button { insert(index == 1 ? "$\(code)$" : code) } label: {
+                                        HStack(spacing: 10) {
+                                            Text(symbol).font(.system(size: 17, design: .serif))
+                                                .foregroundStyle(.indigo).frame(width: 24)
+                                            Text(name)
+                                            Spacer()
+                                        }.frame(height: 30).padding(.horizontal, 6).contentShape(Rectangle())
+                                    }.buttonStyle(.plain).help(code)
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(.background.opacity(0.8))
+        }
+    }
+}
+
+
+struct AssetPreview: NSViewRepresentable {
+    let url: URL
+    func makeNSView(context: Context) -> QLPreviewView {
+        let view = QLPreviewView(frame: .zero, style: .normal)!
+        view.previewItem = url as NSURL
+        return view
+    }
+    func updateNSView(_ view: QLPreviewView, context: Context) {}
+}

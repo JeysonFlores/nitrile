@@ -1,0 +1,26 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ objectVersion = 77;
+ objects = {
+ 000000000000000000000041 = {isa = PBXProject; mainGroup = 000000000000000000000042; productRefGroup = 000000000000000000000043; buildConfigurationList = 000000000000000000000044; targets = (000000000000000000000045,); packageReferences = (000000000000000000000046,); preferredProjectObjectVersion = 77; developmentRegion = en; knownRegions = (en, Base); };
+ 000000000000000000000042 = {isa = PBXGroup; children = (000000000000000000000047,000000000000000000000043,); sourceTree = "<group>"; };
+ 000000000000000000000043 = {isa = PBXGroup; children = (000000000000000000000048,); name = Products; sourceTree = "<group>"; };
+ 000000000000000000000047 = {isa = PBXFileSystemSynchronizedRootGroup; path = Nitrile; sourceTree = "<group>"; };
+ 000000000000000000000048 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Nitrile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+ 000000000000000000000045 = {isa = PBXNativeTarget; buildConfigurationList = 000000000000000000000049; name = Nitrile; productName = Nitrile; productReference = 000000000000000000000048; productType = "com.apple.product-type.application"; fileSystemSynchronizedGroups = (000000000000000000000047,); buildPhases = (00000000000000000000004A,00000000000000000000004B,00000000000000000000004C,); packageProductDependencies = (00000000000000000000004D,); };
+ 00000000000000000000004A = {isa = PBXSourcesBuildPhase; files = (); };
+ 00000000000000000000004B = {isa = PBXFrameworksBuildPhase; files = (00000000000000000000004E,); };
+ 00000000000000000000004C = {isa = PBXResourcesBuildPhase; files = (); };
+ 00000000000000000000004E = {isa = PBXBuildFile; productRef = 00000000000000000000004D; };
+ 00000000000000000000004D = {isa = XCSwiftPackageProductDependency; package = 000000000000000000000046; productName = SwiftTerm; };
+ 000000000000000000000046 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/migueldeicaza/SwiftTerm.git"; requirement = { kind = revision; revision = dd2fb8ac5b861e7bf617c872895e338f38165648; }; };
+ 000000000000000000000044 = {isa = XCConfigurationList; buildConfigurations = (00000000000000000000004F,000000000000000000000050,); defaultConfigurationName = Release; };
+ 000000000000000000000049 = {isa = XCConfigurationList; buildConfigurations = (000000000000000000000051,000000000000000000000052,); defaultConfigurationName = Release; };
+ 00000000000000000000004F = {isa = XCBuildConfiguration; name = Debug; buildSettings = { SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; };
+ 000000000000000000000050 = {isa = XCBuildConfiguration; name = Release; buildSettings = {}; };
+ 000000000000000000000051 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 26.0; PRODUCT_BUNDLE_IDENTIFIER = dev.nitrile.editor; SWIFT_VERSION = 5.0; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Info.plist; CODE_SIGN_IDENTITY = "-"; PRODUCT_NAME = Nitrile; }; };
+ 000000000000000000000052 = {isa = XCBuildConfiguration; name = Release; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 26.0; PRODUCT_BUNDLE_IDENTIFIER = dev.nitrile.editor; SWIFT_VERSION = 5.0; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Info.plist; CODE_SIGN_IDENTITY = "-"; PRODUCT_NAME = Nitrile; }; };
+ };
+ rootObject = 000000000000000000000041;
+}

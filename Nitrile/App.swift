@@ -1,0 +1,359 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import PDFKit
+
+struct Manuscript: FileDocument {
+    static let readableContentTypes = [UTType(importedAs: "dev.nitrile.latex-source", conformingTo: .plainText)]
+    var source = #"""
+    \documentclass[11pt]{article}
+    \usepackage{amsmath,amssymb,graphicx}
+    \usepackage[margin=1in]{geometry}
+
+    \title{The Gaussian Integral}
+    \author{Analysis Notes}
+    \date{}
+
+    \begin{document}
+    \maketitle
+
+    \section{A classic result}
+    The area under the Gaussian curve is
+    \[
+        I = \int_{-\infty}^{\infty} e^{-x^2}\,dx
+          = \sqrt{\pi}.
+    \]
+
+    \section{Proof}
+    Squaring the integral and switching to polar
+    coordinates gives
+    \begin{align*}
+        I^2 &= \int_0^{2\pi}\int_0^\infty
+               e^{-r^2} r\,dr\,d\theta \\
+            &= 2\pi \cdot \frac{1}{2} = \pi.
+    \end{align*}
+    Since the integrand is positive, $I>0$.
+
+    \end{document}
+    """#
+    init() {}
+    init(configuration: ReadConfiguration) throws {
+        guard let bytes = configuration.file.regularFileContents,
+              let string = String(data: bytes, encoding: .utf8)
+        else { throw CocoaError(.fileReadInapplicableStringEncoding) }
+        source = string
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: Data(source.utf8))
+    }
+}
+
+@main
+struct NitrileApp: App {
+    var body: some Scene {
+        DocumentGroup(newDocument: Manuscript()) { file in
+            Workspace(document: file.$document, file: file.fileURL)
+        }.defaultSize(width: 1240, height: 820)
+    }
+}
+
+struct Workspace: View {
+    @Binding var document: Manuscript
+    let file: URL?
+    @State private var selection = SourceSelection()
+    @State private var pdf = PDFView()
+    @State private var running = false
+    @State private var status = "Ready"
+    @State private var rendered: String?
+    @State private var log = "Press ⌘R to compile with pdfLaTeX."
+    @State private var showSidebar = true
+    @State private var showPreview = true
+    @State private var showPanel = true
+    @State private var terminal = true
+    @State private var session = UUID()
+    @State private var started = false
+    @State private var folder: URL?
+    @State private var asset: URL?
+    @State private var switching = false
+    @State private var generation = UUID()
+
+    var body: some View {
+        HSplitView {
+            if showSidebar {
+                ProjectSidebar(file: file, insert: { snippet in
+                    asset = nil
+                    selection.insert(snippet)
+                }, folder: $folder,
+                   selectFile: selectFile, asset: asset)
+                    .disabled(switching)
+                    .frame(minWidth: 190, idealWidth: 210, maxWidth: 240)
+            }
+            GeometryReader { workspace in
+                VSplitView {
+                    HSplitView {
+                        editor.frame(minWidth: 270, maxWidth: .infinity)
+                        if showPreview { preview.frame(minWidth: 280, maxWidth: .infinity) }
+                    }
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 300, maxHeight: .infinity)
+
+                    panel
+                        .frame(width: workspace.size.width)
+                        .frame(minHeight: showPanel ? 110 : 0, idealHeight: showPanel ? 175 : 0,
+                               maxHeight: showPanel ? 500 : 0)
+                        .clipped().opacity(showPanel ? 1 : 0)
+                }
+                .frame(width: workspace.size.width, height: workspace.size.height)
+            }
+            .frame(minWidth: 570)
+        }
+        .frame(minWidth: 900, minHeight: 580)
+        .background(LinearGradient(colors: [.indigo.opacity(0.09), .cyan.opacity(0.045)], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Button("Toggle sidebar", systemImage: "sidebar.left") { showSidebar.toggle() }
+                    .keyboardShortcut("s", modifiers: [.control, .command])
+                    .help("Toggle sidebar")
+            }
+            ToolbarItemGroup {
+                Button("Preview", systemImage: "rectangle.righthalf.inset.filled") { showPreview.toggle() }
+                Button("Terminal", systemImage: "terminal") { showPanel.toggle() }
+                    .keyboardShortcut("\u{60}")
+            }
+            ToolbarItem {
+                Button(action: compile) {
+                    Label(running ? "Compiling" : "Compile", systemImage: "play.fill")
+                        .labelStyle(.titleAndIcon)
+                }.buttonStyle(.glassProminent).tint(.indigo).disabled(running).keyboardShortcut("r")
+            }
+        }
+        .onAppear {
+            if !started {
+                started = true
+                if file == nil { compile() }
+            }
+        }
+    }
+
+    var editor: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Label((asset ?? file)?.lastPathComponent ?? "Source", systemImage: "chevron.left.forwardslash.chevron.right")
+                    .bold().lineLimit(1).truncationMode(.middle)
+                Spacer()
+                if asset != nil {
+                    Button("Back to source", systemImage: "xmark") { asset = nil }
+                        .labelStyle(.iconOnly).help("Back to source")
+                } else {
+                    if running { ProgressView().controlSize(.small) }
+                    Text(running ? "Compiling…" : status).foregroundStyle(.secondary)
+                }
+            }.padding(.horizontal).frame(height: 42)
+            Divider()
+            SourceEditor(text: $document.source, selection: selection)
+                .disabled(switching || asset != nil)
+                .background(.background.opacity(0.8))
+                .overlay {
+                    if let asset { AssetPreview(url: asset).id(asset).background(.background) }
+                }
+        }
+    }
+
+    var preview: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                let stale = rendered != nil && rendered != document.source
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        Label("Preview", systemImage: "doc.richtext").bold()
+                        if stale {
+                            Text("Out of date").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }.fixedSize()
+                    Text(stale ? "Out of date" : "Preview").bold().fixedSize()
+                    Image(systemName: stale ? "clock.badge.exclamationmark" : "doc.richtext")
+                        .help(stale ? "Preview is out of date" : "Preview")
+                }
+                Spacer(minLength: 0)
+                ControlGroup {
+                    Button("Zoom out", systemImage: "minus") { pdf.zoomOut(nil) }
+                    Button("Fit", systemImage: "arrow.up.left.and.arrow.down.right") { pdf.autoScales = true }
+                    Button("Zoom in", systemImage: "plus") { pdf.zoomIn(nil) }
+                }.labelsHidden().fixedSize().layoutPriority(1).disabled(rendered == nil)
+                Button(action: export) {
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .buttonStyle(.glass).fixedSize().layoutPriority(1)
+                .disabled(rendered == nil).accessibilityLabel("Export PDF").help("Export PDF")
+            }
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 42, maxHeight: 42)
+            Divider()
+            Color.clear.overlay {
+                Preview(view: pdf).padding(10)
+                if rendered == nil {
+                    ContentUnavailableView(running ? "Rendering…" : "Compile to preview",
+                                           systemImage: "doc.richtext")
+                }
+            }
+        }
+    }
+
+    var panel: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Picker("Output", selection: $terminal) {
+                    Text("Terminal").tag(true)
+                    Text("Build log").tag(false)
+                }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                Spacer()
+                if terminal {
+                    Button { session = UUID() } label: {
+                        Image(systemName: "arrow.clockwise").frame(width: 24, height: 24)
+                    }
+                        .accessibilityLabel("Restart shell")
+                        .help("Restart shell in document folder")
+                }
+                Button { showPanel = false } label: {
+                    Image(systemName: "xmark").frame(width: 24, height: 24)
+                }
+                .accessibilityLabel("Hide")
+                .help("Hide panel")
+            }
+            .buttonStyle(.borderless)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36)
+            Color.clear.overlay {
+                Shell(directory: file?.deletingLastPathComponent()).id(session)
+                    .opacity(terminal ? 1 : 0).allowsHitTesting(terminal)
+                if !terminal {
+                    ScrollView {
+                        Text(log).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                    }.background(.background)
+                }
+            }
+        }
+    }
+
+    func compile() {
+        guard !running else { return }
+        running = true
+        let request = generation
+        let snapshot = document.source
+        let url = file
+        Task { @MainActor in
+            defer { if request == generation { running = false } }
+            do {
+                let result = try await Task.detached(priority: .userInitiated) {
+                    try Compiler.render(snapshot, file: url)
+                }.value
+                guard request == generation else { return }
+                log = result.log
+                if let data = result.pdf, let output = PDFDocument(data: data), output.pageCount > 0 {
+                    let page = pdf.currentPage?.pageRef?.pageNumber ?? 1
+                    pdf.document = output
+                    if let target = output.page(at: min(page, output.pageCount) - 1) { pdf.go(to: target) }
+                    rendered = snapshot
+                    status = "Compiled"
+                    return
+                }
+            } catch {
+                guard request == generation else { return }
+                log = error.localizedDescription
+            }
+            status = "Build failed"
+            terminal = false
+            showPanel = true
+        }
+    }
+
+    func export() {
+        let save = NSSavePanel()
+        save.allowedContentTypes = [.pdf]
+        save.nameFieldStringValue = (file?.deletingPathExtension().lastPathComponent ?? "Untitled") + ".pdf"
+        if save.runModal() == .OK, let url = save.url, pdf.document?.write(to: url) != true {
+            NSAlert(error: CocoaError(.fileWriteUnknown)).runModal()
+        }
+    }
+}
+
+extension Workspace {
+    @MainActor
+    func selectFile(_ url: URL) {
+        guard !switching else { return }
+        if url.standardizedFileURL == file?.standardizedFileURL {
+            asset = nil
+            return
+        }
+        if ["pdf", "jpg", "jpeg", "png", "gif", "tiff", "heic", "webp"].contains(url.pathExtension.lowercased()) {
+            asset = url
+            return
+        }
+        guard let view = selection.view,
+              let native = view.window?.windowController?.document as? NSDocument,
+              let type = native.fileType else {
+            NSAlert(error: CocoaError(.fileReadUnknown)).runModal()
+            return
+        }
+        if let other = NSDocumentController.shared.document(for: url), other !== native {
+            other.showWindows()
+            return
+        }
+
+        switching = true
+        Task { @MainActor in
+            defer { switching = false }
+            do {
+                // Validate before asking to leave the current document.
+                try await Task.detached(priority: .userInitiated) {
+                    let data = try Data(contentsOf: url)
+                    guard !data.contains(0), String(data: data, encoding: .utf8) != nil else {
+                        throw CocoaError(.fileReadInapplicableStringEncoding)
+                    }
+                }.value
+                guard view.window != nil else { return }
+                view.unmarkText()
+                if native.isDocumentEdited {
+                    let prompt = NSAlert()
+                    prompt.messageText = "Save changes to “\(native.displayName ?? "Untitled")” before switching?"
+                    prompt.addButton(withTitle: "Save")
+                    prompt.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+                    guard prompt.runModal() == .alertFirstButtonReturn else { return }
+                    let destination: URL
+                    if let existing = native.fileURL {
+                        destination = existing
+                    } else {
+                        let panel = NSSavePanel()
+                        panel.allowedContentTypes = Manuscript.readableContentTypes
+                        panel.nameFieldStringValue = "Untitled.tex"
+                        guard panel.runModal() == .OK, let chosen = panel.url else { return }
+                        destination = chosen
+                    }
+                    try await native.save(to: destination, ofType: type, for: .saveOperation)
+                    guard !native.isDocumentEdited, view.window != nil else { return }
+                }
+
+                // Reuse the window's document so native Save, autosave and the title follow the editor.
+                let root = folder ?? file?.deletingLastPathComponent()
+                try native.revert(toContentsOf: url, ofType: type)
+                folder = root
+                native.fileURL = url
+                native.fileModificationDate = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+                native.undoManager?.removeAllActions()
+                view.undoManager?.removeAllActions()
+                NSDocumentController.shared.noteNewRecentDocumentURL(url)
+                asset = nil
+                generation = UUID()
+                running = false
+                rendered = nil
+                pdf.document = nil
+                status = "Ready"
+                log = "Press ⌘R to compile with pdfLaTeX."
+                view.setSelectedRange(NSRange(location: 0, length: 0))
+                view.scrollToBeginningOfDocument(nil)
+                view.window?.makeFirstResponder(view)
+            } catch {
+                NSAlert(error: error).runModal()
+            }
+        }
+    }
+}

@@ -1,5 +1,29 @@
 import SwiftUI
 
+@MainActor
+protocol EditorCompletionProvider: AnyObject {
+    func setFile(_ url: URL?)
+    func changed(_ view: NSTextView, manual: Bool)
+    func selectionChanged(_ view: NSTextView)
+    func handle(_ command: Selector, in view: NSTextView) -> Bool
+    func dismiss()
+    func stop()
+}
+
+#if NITRILE_AUTOCOMPLETE
+import TexCompletion
+extension CompletionController: EditorCompletionProvider {}
+#endif
+
+@MainActor
+private func makeCompletionProvider() -> EditorCompletionProvider? {
+    #if NITRILE_AUTOCOMPLETE
+    return CompletionController()
+    #else
+    return nil
+    #endif
+}
+
 enum EditorFont {
     static let key = "editor.fontSize"
     static let familyKey = "editor.fontFamily"
@@ -63,6 +87,7 @@ struct SourceEditor: NSViewRepresentable {
     @AppStorage(EditorFont.key) private var size = EditorFont.defaultSize
     @Binding var text: String
     let selection: SourceSelection
+    var file: URL? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
@@ -88,6 +113,7 @@ struct SourceEditor: NSViewRepresentable {
         paragraph.lineSpacing = 4
         view.defaultParagraphStyle = paragraph
         view.string = text
+        context.coordinator.completion = makeCompletionProvider()
         view.delegate = context.coordinator
         selection.view = view
         LatexHighlight.apply(to: view)
@@ -96,16 +122,36 @@ struct SourceEditor: NSViewRepresentable {
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.text = $text
+        context.coordinator.completion?.setFile(file)
         guard let view = selection.view else { return }
         context.coordinator.applyFont(family, size: size, to: view)
         guard view.string != text, !view.hasMarkedText() else { return }
+        context.coordinator.completion?.dismiss()
         let caret = view.selectedRange().location
         view.string = text
         view.setSelectedRange(NSRange(location: min(caret, text.utf16.count), length: 0))
         LatexHighlight.apply(to: view)
     }
 
+    static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
+        coordinator.completion?.stop()
+    }
+
     final class Coordinator: NSObject, NSTextViewDelegate {
+        var completion: EditorCompletionProvider?
+
+        func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
+            completion?.handle(command, in: view) ?? false
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            if let view = notification.object as? NSTextView { completion?.selectionChanged(view) }
+        }
+
+        func textDidEndEditing(_ notification: Notification) {
+            completion?.dismiss()
+        }
+
         var text: Binding<String>
         private var changed: NSRange?
         private var appliedFamily: String?
@@ -132,6 +178,7 @@ struct SourceEditor: NSViewRepresentable {
             LatexHighlight.apply(to: view, edit: changed)
             changed = nil
             text.wrappedValue = view.string
+            completion?.changed(view, manual: false)
         }
     }
 }

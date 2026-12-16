@@ -181,7 +181,7 @@ struct Workspace: View {
                 }
             }.padding(.horizontal).frame(height: 42)
             Divider()
-            SourceEditor(text: $document.source, selection: selection)
+            SourceEditor(text: $document.source, selection: selection, file: file)
                 .disabled(switching || asset != nil)
                 .background(Color.panelBackground)
                 .overlay {

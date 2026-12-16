@@ -25,3 +25,21 @@ Nitrile saves the last active window’s layout in macOS preferences as you work
 Run the layout tests with
 
     swiftc Nitrile/WorkspaceLayout.swift Tests/Layout/main.swift -o /tmp/nit-layout-unit && /tmp/nit-layout-unit
+
+## Optional LaTeX autocomplete
+
+A normal Xcode build leaves autocomplete off. To build with it, run this from the project root.
+
+    xcodebuild -project Nitrile.xcodeproj -scheme Nitrile -configuration Debug \
+      -derivedDataPath build NITRILE_AUTOCOMPLETE=YES build
+    open build/Build/Products/Debug/Nitrile.app
+
+Type a prefix such as `\fra`, `\begin{ite` or `\ref{`. Use the arrow keys to select, Tab or Return to insert, or Escape to dismiss. The popup also accepts clicks. The editor sends the current buffer to a local TexLab process on demand. Saved files use their enclosing directory. Untitled documents have no project context.
+
+Omit the flag to return to the standard build, even in the same build directory. The default build skips the separate Swift package, removes any previous bundled helper and notices, and uses a nil completion provider. No runtime preference enables the feature.
+
+The first enabled build needs network access. SwiftPM resolves the pinned LanguageClient and LanguageServerProtocol dependencies in Autocomplete/Package.resolved. Scripts/autocomplete.sh verifies the SHA-256 of each archive from the [TexLab 5.26.0 release](https://github.com/latex-lsp/texlab/releases/tag/v5.26.0), caching it under ~/Library/Caches/dev.nitrile.editor/texlab. The script builds the client and signs and embeds the selected helper architecture. No Rust installation or runtime download is required. If the helper is missing, standard editing remains available.
+
+To run the server and GUI smoke tests after the Debug build above, use a logged-in macOS session.
+
+    bash Scripts/test-autocomplete.sh build

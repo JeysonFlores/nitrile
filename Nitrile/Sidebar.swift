@@ -1,6 +1,12 @@
 import UniformTypeIdentifiers
 import SwiftUI
 
+private struct NameSession {
+    let id = UUID()
+    let url: URL
+    let action: ExplorerMenu.Action
+}
+
 struct ProjectSidebar: View {
     let root: URL?
     let file: URL?
@@ -17,6 +23,7 @@ struct ProjectSidebar: View {
     let selectFile: (URL) -> Void
     @Binding var asset: URL?
     @State private var changingFiles = false
+    @State private var editingName: NameSession?
     @State private var expanded: Set<URL> = []
     @State private var showHidden = false
     @State private var revision = 0
@@ -75,6 +82,8 @@ struct ProjectSidebar: View {
                 Button("Refresh", systemImage: "arrow.clockwise") { revision += 1; refresh() }
                     .labelStyle(.iconOnly).help("Refresh files")
                 Menu {
+                    rootActions(root)
+                    Divider()
                     Button("Choose Folder…", action: chooseFolder)
                     Button("Paste") { perform(.paste, on: root, root: root) }
                     Button("Reveal in Finder") { reveal(root) }
@@ -83,17 +92,42 @@ struct ProjectSidebar: View {
                     Image(systemName: "ellipsis.circle")
                 }.menuIndicator(.hidden).fixedSize()
             }.buttonStyle(.borderless).padding(.horizontal, 14).frame(height: 42)
+            .contentShape(Rectangle())
+            .contextMenu { rootActions(root) }
             Divider()
-            ScrollView {
-                FolderRows(directory: root, file: asset ?? file, showHidden: showHidden,
-                           expanded: $expanded) { action, url in
-                    perform(action, on: url, root: root)
-                }.id(revision).padding(8)
+            ScrollViewReader { proxy in
+                GeometryReader { viewport in
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            FolderRows(directory: root, file: asset ?? file, showHidden: showHidden,
+                                       expanded: $expanded, editingName: $editingName, commit: commitName) { action, url in
+                                perform(action, on: url, root: root)
+                            }.id(revision).padding(8)
+                            Color.clear
+                                .frame(maxWidth: .infinity, minHeight: 24, maxHeight: .infinity)
+                                .contentShape(Rectangle())
+                                .contextMenu { rootActions(root) }
+                        }
+                        .frame(minHeight: viewport.size.height, alignment: .top)
+                    }
+                }
+                .onChange(of: editingName?.id) {
+                    if let id = editingName?.id { proxy.scrollTo(id) }
+                }
             }.background(Color.panelBackground)
         }
         .disabled(changingFiles)
-        .onChange(of: root) { expanded.removeAll() }
+        .onDisappear { editingName = nil }
+        .onChange(of: root) { expanded.removeAll(); editingName = nil }
         .onChange(of: showHidden) { revision += 1 }
+    }
+
+    @ViewBuilder
+    private func rootActions(_ root: URL) -> some View {
+        ForEach(ExplorerMenu.Action.options(directory: true, root: true), id: \.rawValue) { action in
+            if action == .createFolder { Divider() }
+            Button(action.title(directory: true, expanded: true)) { perform(action, on: root, root: root) }
+        }
     }
 
     private func perform(_ action: ExplorerMenu.Action, on item: URL, root: URL) {
@@ -110,11 +144,14 @@ struct ProjectSidebar: View {
                 ExplorerClipboard.shared.putPath(ExplorerFiles.relativePath(item, root: root))
             case .reveal:
                 reveal(item)
+            case .createFolder, .createFile:
+                if item != root { expanded.insert(item) }
+                editingName = NameSession(url: item, action: action)
             case .rename:
-                guard let name = ExplorerMenu.askName(item), name != item.lastPathComponent else { return }
-                change(item, to: try ExplorerFiles.renamed(item, name: name))
+                guard item != root else { return }
+                editingName = NameSession(url: item, action: action)
             case .delete:
-                if ExplorerMenu.confirmTrash(item) { change(item, to: nil) }
+                if item != root && ExplorerMenu.confirmTrash(item) { change(item, to: nil) }
             case .paste:
                 guard let source = ExplorerClipboard.shared.file else { return }
                 let folder = item == root || item.hasDirectoryPath ? item : item.deletingLastPathComponent()
@@ -124,6 +161,27 @@ struct ProjectSidebar: View {
                 change(source, to: target, copy: !moving)
             }
         } catch { NSAlert(error: error).runModal() }
+    }
+
+    private func commitName(_ session: NameSession, _ destination: URL) {
+        guard editingName?.id == session.id, !changingFiles, snapshot == nil else { return }
+        editingName = nil
+        if session.action == .rename {
+            change(session.url, to: destination)
+            return
+        }
+        changingFiles = true
+        let directory = session.action == .createFolder
+        Task { @MainActor in
+            defer { changingFiles = false }
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try ExplorerFiles.create(destination, directory: directory)
+                }.value
+                if destination.lastPathComponent.hasPrefix(".") { showHidden = true }
+                revision += 1
+            } catch { NSAlert(error: error).runModal() }
+        }
     }
 
     private func change(_ source: URL, to destination: URL?, copy: Bool = false) {
@@ -192,21 +250,32 @@ private struct FolderRows: View {
     let file: URL?
     let showHidden: Bool
     @Binding var expanded: Set<URL>
+    @Binding var editingName: NameSession?
+    let commit: (NameSession, URL) -> Void
     let perform: (ExplorerMenu.Action, URL) -> Void
     @State private var entries: [ProjectEntry]?
     @State private var failure: String?
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 1) {
+            let creating = editingName?.url == directory && editingName?.action != .rename
+            if creating, let session = editingName {
+                nameRow(session, directory: session.action == .createFolder)
+            }
             if let failure {
                 Text(failure).font(.caption).foregroundStyle(.secondary)
             } else if let entries {
-                if entries.isEmpty { Text("Empty folder").foregroundStyle(.secondary).padding(6) }
+                if entries.isEmpty && !creating { Text("Empty folder").foregroundStyle(.secondary).padding(6) }
                 ForEach(entries) { entry in
-                    row(entry)
+                    if let session = editingName, session.action == .rename, session.url == entry.url {
+                        nameRow(session, directory: entry.directory)
+                    } else {
+                        row(entry)
+                    }
                     if entry.directory && expanded.contains(entry.url) {
                         FolderRows(directory: entry.url, file: file, showHidden: showHidden,
-                                   expanded: $expanded, perform: perform).padding(.leading, 14)
+                                   expanded: $expanded, editingName: $editingName, commit: commit,
+                                   perform: perform).padding(.leading, 14)
                     }
                 }
             } else {
@@ -226,6 +295,13 @@ private struct FolderRows: View {
         }
     }
 
+    private func nameRow(_ session: NameSession, directory: Bool) -> some View {
+        InlineName(session: session, directory: directory,
+                   expanded: session.action == .rename && expanded.contains(session.url), commit: commit) {
+            if editingName?.id == session.id { editingName = nil }
+        }.id(session.id)
+    }
+
     private func row(_ entry: ProjectEntry) -> some View {
         let url = entry.url
         let isOpen = expanded.contains(url)
@@ -238,37 +314,166 @@ private struct FolderRows: View {
             }
         }
 
-        return HStack(spacing: 0) {
-            if entry.directory {
-                Button { run(.open) } label: {
-                    Image(systemName: isOpen ? "chevron.down" : "chevron.right")
-                        .font(.caption2).frame(width: 22, height: 28).contentShape(Rectangle())
-                }
-                .accessibilityLabel(isOpen ? String(localized: "Collapse") : String(localized: "Expand"))
+        return Button { run(.open) } label: {
+            HStack(spacing: 6) {
+                Image(systemName: isOpen ? "chevron.down" : "chevron.right")
+                    .font(.caption2).frame(width: 10).opacity(entry.directory ? 1 : 0)
+                Image(systemName: entry.directory ? "folder.fill" : "doc")
+                    .foregroundStyle(Color.accentColor).frame(width: 16)
+                Text(url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 0)
             }
-            Button {
-                if let action = ExplorerMenu().present(directory: entry.directory, expanded: isOpen) {
-                    run(action)
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: entry.directory ? "folder.fill" : "doc")
-                        .foregroundStyle(Color.accentColor).frame(width: 16)
-                    Text(url.lastPathComponent).lineLimit(1).truncationMode(.middle)
-                    Spacer(minLength: 0)
-                }
-                .padding(.leading, entry.directory ? 0 : 22).padding(.trailing, 6)
-                .frame(height: 28).contentShape(Rectangle())
-            }
+            .padding(.horizontal, 6).frame(height: 28).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .background(current ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 6))
         .modifier(SidebarRowHover())
+        .overlay { ExplorerSecondaryClick(directory: entry.directory, expanded: isOpen, run: run) }
         .help(url.path)
-        .contextMenu {
-            ForEach(ExplorerMenu.Action.allCases, id: \.rawValue) { action in
-                Button(action.title(directory: entry.directory, expanded: isOpen)) { run(action) }
+    }
+}
+
+private struct InlineName: View {
+    let session: NameSession
+    let directory: Bool
+    let expanded: Bool
+    let commit: (NameSession, URL) -> Void
+    let cancel: () -> Void
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                    .font(.caption2).frame(width: 10).opacity(directory ? 1 : 0)
+                Image(systemName: directory ? "folder.fill" : "doc")
+                    .foregroundStyle(Color.accentColor).frame(width: 16)
+                NameField(session: session, directory: directory, submit: submit, cancel: cancel)
+                    .frame(maxWidth: .infinity)
             }
+            .padding(.horizontal, 6).frame(height: 28)
+            if let error {
+                Text(error).font(.caption).foregroundStyle(.red).padding(.horizontal, 6)
+            }
+        }
+    }
+
+    private func submit(_ name: String) {
+        error = nil
+        guard session.action != .rename || name != session.url.lastPathComponent else { cancel(); return }
+        do {
+            let destination = try session.action == .rename
+                ? ExplorerFiles.renamed(session.url, name: name)
+                : ExplorerFiles.child(of: session.url, name: name, directory: directory)
+            let caseChange = session.action == .rename && name.caseInsensitiveCompare(session.url.lastPathComponent) == .orderedSame
+            if !caseChange && FileManager.default.fileExists(atPath: destination.path) {
+                error = String(localized: "That name is already in use.")
+                return
+            }
+            commit(session, destination)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+private struct NameField: NSViewRepresentable {
+    let session: NameSession
+    let directory: Bool
+    let submit: (String) -> Void
+    let cancel: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> NSTextField {
+        let field = Field(string: session.action == .rename ? session.url.lastPathComponent : "")
+        let title = session.action.title(directory: directory, expanded: false)
+        field.placeholderString = title
+        field.directory = directory
+        field.bezelStyle = .roundedBezel
+        field.usesSingleLineMode = true
+        field.cell?.isScrollable = true
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.setAccessibilityLabel(title)
+        field.delegate = context.coordinator
+        return field
+    }
+
+    func updateNSView(_ field: NSTextField, context: Context) {
+        context.coordinator.parent = self
+    }
+
+    final class Field: NSTextField {
+        var directory = false
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard window != nil else { return }
+            // Wait until the menu has dismissed and the row is in the window.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let window, window.makeFirstResponder(self),
+                      let editor = currentEditor() else { return }
+                let name = stringValue as NSString
+                let stem = directory ? stringValue : name.deletingPathExtension
+                editor.selectedRange = NSRange(location: 0, length: stem.utf16.count)
+            }
+        }
+    }
+
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var parent: NameField
+        init(_ parent: NameField) { self.parent = parent }
+
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+            switch command {
+            case #selector(NSResponder.insertNewline(_:)): parent.submit(textView.string)
+            case #selector(NSResponder.cancelOperation(_:)): parent.cancel()
+            default: return false
+            }
+            return true
+        }
+
+        func controlTextDidEndEditing(_ notification: Notification) {
+            parent.cancel()
+        }
+    }
+}
+
+// Leave primary clicks to the SwiftUI row, including its keyboard and accessibility actions.
+private struct ExplorerSecondaryClick: NSViewRepresentable {
+    let directory: Bool
+    let expanded: Bool
+    let run: (ExplorerMenu.Action) -> Void
+
+    func makeNSView(context: Context) -> MenuView { MenuView() }
+    func updateNSView(_ view: MenuView, context: Context) { view.actions = self }
+
+    final class MenuView: NSView {
+        var actions: ExplorerSecondaryClick?
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            guard let event = NSApp.currentEvent,
+                  event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
+            else { return nil }
+            return super.hitTest(point)
+        }
+
+        override func menu(for event: NSEvent) -> NSMenu? {
+            guard let actions else { return nil }
+            let menu = NSMenu()
+            for action in ExplorerMenu.Action.options(directory: actions.directory) {
+                if !menu.items.isEmpty && [.cut, .createFolder, .copyPath, .rename, .reveal].contains(action) {
+                    menu.addItem(.separator())
+                }
+                let title = action.title(directory: actions.directory, expanded: actions.expanded)
+                let item = menu.addItem(withTitle: title, action: #selector(choose), keyEquivalent: "")
+                item.target = self
+                item.tag = action.rawValue
+            }
+            return menu
+        }
+
+        @objc private func choose(_ sender: NSMenuItem) {
+            if let action = ExplorerMenu.Action(rawValue: sender.tag) { actions?.run(action) }
         }
     }
 }

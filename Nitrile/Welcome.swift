@@ -85,6 +85,54 @@ struct ProjectLauncher: ViewModifier {
     }
 }
 
+private struct WelcomeLogo: View {
+    // Reuse the icon's vector layer so every system accent gets the same artwork.
+    private static let mark = Bundle.main.url(forResource: "Nr", withExtension: "svg")
+        .flatMap { NSImage(contentsOf: $0) }
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 17, style: .continuous)
+            .fill(Color.accentColor)
+            .overlay {
+                if let mark = Self.mark {
+                    Image(nsImage: mark).resizable().scaledToFit()
+                } else {
+                    Image(nsImage: NSApp.applicationIconImage).resizable()
+                }
+            }
+            .frame(width: 70, height: 70)
+            .padding(8)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct WelcomeHeading: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let base: Color = scheme == .dark ? .white : .black
+        Group {
+            if reduceMotion {
+                Self.heading(.accentColor)
+            } else {
+                Self.heading(base)
+                    .keyframeAnimator(initialValue: 0.0, repeating: true) { _, amount in
+                        Self.heading(base.mix(with: .accentColor, by: amount))
+                    } keyframes: { _ in
+                        CubicKeyframe(1.0, duration: 2)
+                        CubicKeyframe(0.0, duration: 2)
+                    }
+            }
+        }.font(.largeTitle.bold())
+    }
+
+    nonisolated private static func heading(_ color: Color) -> Text {
+        let brand = Text(verbatim: "Nitrile").foregroundColor(color)
+        return Text("Welcome to \(brand)", comment: "Welcome heading. The placeholder is the app name.")
+    }
+}
+
 struct Welcome: View {
     @Environment(\.dismissWindow) private var dismissWindow
     @State private var request: ProjectRequest?
@@ -96,9 +144,9 @@ struct Welcome: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 86, height: 86)
+            WelcomeLogo()
             VStack(spacing: 5) {
-                Text("Welcome to Nitrile").font(.largeTitle.bold())
+                WelcomeHeading()
                 Text("a beautiful LaTeX editor designed for macOS").foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 6) {
@@ -127,7 +175,7 @@ struct Welcome: View {
             }.padding(12).frame(height: 170)
             VStack(spacing: 10) {
                 Button("Create new project") { choose(new: true) }
-                    .buttonStyle(WelcomeButtonStyle(fill: .accentColor, ink: .white))
+                    .buttonStyle(WelcomeButtonStyle(fill: .accentColor, ink: .white, hoverTint: .black))
                 Button("Open Project…") { choose(new: false) }
                     .buttonStyle(WelcomeButtonStyle(fill: colorScheme == .dark ? .black : .white, ink: .accentColor))
             }
@@ -216,6 +264,7 @@ private struct RecentProjectRow: View {
 private struct WelcomeButtonStyle: ButtonStyle {
     let fill: Color
     let ink: Color
+    var hoverTint: Color = .accentColor
     @State private var hovered = false
 
     func makeBody(configuration: Configuration) -> some View {
@@ -223,7 +272,7 @@ private struct WelcomeButtonStyle: ButtonStyle {
             .font(.body.weight(.medium))
             .foregroundStyle(ink)
             .frame(width: 210, height: 36)
-            .background(fill.mix(with: ink, by: hovered ? 0.15 : 0), in: RoundedRectangle(cornerRadius: 10))
+            .background(fill.mix(with: hoverTint, by: hovered ? 0.15 : 0), in: RoundedRectangle(cornerRadius: 10))
             .onHover { hovered = $0 }
             .animation(.easeOut(duration: 0.12), value: hovered)
             .contentShape(Rectangle())

@@ -11,11 +11,19 @@ enum ExplorerFiles {
         }
     }
 
+    static func create(_ url: URL, directory: Bool) throws {
+        if directory {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        } else {
+            try Data().write(to: url, options: .withoutOverwriting)
+        }
+    }
+
     static func relativePath(_ item: URL, root: URL) -> String {
         let prefix = root.standardizedFileURL.pathComponents
         let path = item.standardizedFileURL.pathComponents
         guard path.starts(with: prefix) else { return item.path }
-        return path.dropFirst(prefix.count).joined(separator: "/")
+        return path.count == prefix.count ? "." : path.dropFirst(prefix.count).joined(separator: "/")
     }
 
     static func contains(_ parent: URL, _ item: URL) -> Bool {
@@ -26,14 +34,18 @@ enum ExplorerFiles {
         guard contains(source, item) else { return item }
         guard let destination else { return nil }
         let suffix = relativePath(item, root: source)
-        return suffix.isEmpty ? destination : destination.appendingPathComponent(suffix)
+        return suffix == "." ? destination : destination.appendingPathComponent(suffix)
     }
 
     static func renamed(_ source: URL, name: String) throws -> URL {
+        try child(of: source.deletingLastPathComponent(), name: name, directory: source.hasDirectoryPath)
+    }
+
+    static func child(of parent: URL, name: String, directory: Bool) throws -> URL {
         guard !name.isEmpty, name != ".", name != "..", !name.contains("/"), !name.contains("\0") else {
             throw CocoaError(.fileWriteInvalidFileName)
         }
-        return source.deletingLastPathComponent().appendingPathComponent(name, isDirectory: source.hasDirectoryPath)
+        return parent.appendingPathComponent(name, isDirectory: directory)
     }
 
     static func destination(for source: URL, in folder: URL, moving: Bool) throws -> URL {
@@ -88,9 +100,17 @@ final class ExplorerClipboard {
 }
 
 @MainActor
-final class ExplorerMenu: NSObject {
-    enum Action: Int, CaseIterable {
-        case open, cut, copy, paste, copyPath, copyRelativePath, rename, delete, reveal
+enum ExplorerMenu {
+    enum Action: Int {
+        case open, cut, copy, paste, copyPath, copyRelativePath, createFolder, createFile, rename, delete, reveal
+
+        static func options(directory: Bool, root: Bool = false) -> [Action] {
+            if directory {
+                let common: [Action] = [.copyPath, .copyRelativePath, .createFolder, .createFile]
+                return root ? common : common + [.rename, .delete]
+            }
+            return [.open, .cut, .copy, .paste, .copyPath, .copyRelativePath, .rename, .delete, .reveal]
+        }
 
         func title(directory: Bool, expanded: Bool) -> String {
             switch self {
@@ -102,44 +122,13 @@ final class ExplorerMenu: NSObject {
             case .paste: return String(localized: "Paste")
             case .copyPath: return String(localized: "Copy Path")
             case .copyRelativePath: return String(localized: "Copy Relative Path")
+            case .createFolder: return String(localized: "Create Folder")
+            case .createFile: return String(localized: "Create File")
             case .rename: return String(localized: "Rename")
             case .delete: return String(localized: "Delete")
             case .reveal: return String(localized: "Reveal in Finder")
             }
         }
-    }
-
-    private var choice: Action?
-
-    @objc private func selectItem(_ sender: NSMenuItem) {
-        choice = Action(rawValue: sender.tag)
-    }
-
-    func present(directory: Bool, expanded: Bool) -> Action? {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        for action in Action.allCases {
-            if [.cut, .copyPath, .rename, .reveal].contains(action) { menu.addItem(.separator()) }
-            let item = menu.addItem(withTitle: action.title(directory: directory, expanded: expanded),
-                                    action: #selector(selectItem), keyEquivalent: "")
-            item.target = self
-            item.tag = action.rawValue
-            if action == .paste { item.isEnabled = ExplorerClipboard.shared.file != nil }
-        }
-        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-        return choice
-    }
-
-    static func askName(_ url: URL) -> String? {
-        let alert = NSAlert()
-        alert.messageText = String(localized: "Rename “\(url.lastPathComponent)”")
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
-        field.stringValue = url.lastPathComponent
-        alert.accessoryView = field
-        alert.window.initialFirstResponder = field
-        alert.addButton(withTitle: String(localized: "Rename"))
-        alert.addButton(withTitle: String(localized: "Cancel"))
-        return alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil
     }
 
     static func confirmTrash(_ url: URL) -> Bool {

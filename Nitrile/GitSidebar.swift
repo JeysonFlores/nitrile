@@ -190,7 +190,7 @@ private struct GitChanges: View {
     let repository: GitRepository
     let commit: GitCommit
     @Environment(\.dismiss) private var dismiss
-    @State private var output: String?
+    @State private var output: AttributedString?
 
     var body: some View {
         VStack {
@@ -201,16 +201,18 @@ private struct GitChanges: View {
             }
             if let output {
                 ScrollView([.horizontal, .vertical]) {
-                    Text(verbatim: output).font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                    Text(output).font(.system(.body, design: .monospaced)).textSelection(.enabled)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else { ProgressView().frame(maxHeight: .infinity) }
         }
         .padding().frame(width: 700, height: 460)
         .task {
             do {
-                let diff = try await Task.detached { try repository.changes(commit) }.value
-                output = diff.isEmpty ? String(localized: "No changes in this folder.") : diff
-            } catch { output = error.localizedDescription }
+                let diff = try await Task.detached {
+                    DiffHighlight.render(try repository.changes(commit))
+                }.value
+                output = diff.characters.isEmpty ? AttributedString(localized: "No changes in this folder.") : diff
+            } catch { output = AttributedString(error.localizedDescription) }
         }
     }
 }

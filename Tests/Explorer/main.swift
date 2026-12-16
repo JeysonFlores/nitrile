@@ -5,6 +5,24 @@ try MainActor.assumeIsolated {
     let folder = root.appendingPathComponent("chapters", isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: root) }
+    let rootActions: [ExplorerMenu.Action] = [.copyPath, .copyRelativePath, .createFolder, .createFile]
+    precondition(ExplorerMenu.Action.options(directory: true, root: true) == rootActions)
+    precondition(ExplorerMenu.Action.options(directory: true) == rootActions + [.rename, .delete])
+    precondition(!ExplorerMenu.Action.options(directory: false).contains(.createFile))
+    precondition(ExplorerFiles.relativePath(root, root: root) == ".")
+    let added = try ExplorerFiles.child(of: root, name: "New notes", directory: true)
+    try ExplorerFiles.create(added, directory: true)
+    let child = try ExplorerFiles.child(of: added, name: "README", directory: false)
+    try ExplorerFiles.create(child, directory: false)
+    let empty = try Data(contentsOf: child)
+    precondition(empty.isEmpty && child.lastPathComponent == "README")
+    try Data("Keep".utf8).write(to: child)
+    do {
+        try ExplorerFiles.create(child, directory: false)
+        fatalError("Overwrote existing file")
+    } catch CocoaError.fileWriteFileExists {}
+    let kept = try Data(contentsOf: child)
+    precondition(kept == Data("Keep".utf8))
     let board = NSPasteboard.withUniqueName()
     defer { board.releaseGlobally() }
     let clipboard = ExplorerClipboard(board: board)

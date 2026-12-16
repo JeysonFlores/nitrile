@@ -94,6 +94,9 @@
     "Close Project" : {
 
     },
+    "Collapse" : {
+
+    },
     "Collapsed" : {
 
     },
@@ -121,6 +124,21 @@
     "Continue" : {
 
     },
+    "Copy" : {
+
+    },
+    "Copy Path" : {
+
+    },
+    "Copy Relative Path" : {
+
+    },
+    "Create File" : {
+
+    },
+    "Create Folder" : {
+
+    },
     "Create Project" : {
 
     },
@@ -128,6 +146,12 @@
 
     },
     "Custom" : {
+
+    },
+    "Cut" : {
+
+    },
+    "Delete" : {
 
     },
     "Done" : {
@@ -146,6 +170,9 @@
 
     },
     "Error" : {
+
+    },
+    "Expand" : {
 
     },
     "Expanded" : {
@@ -193,6 +220,12 @@
     "Load more" : {
 
     },
+    "Move to Trash" : {
+
+    },
+    "Move “%@” to the Trash?" : {
+
+    },
     "Name your project" : {
 
     },
@@ -211,6 +244,9 @@
     "No versions found" : {
 
     },
+    "Open" : {
+
+    },
     "Open Project" : {
 
     },
@@ -224,6 +260,9 @@
 
     },
     "Out of date" : {
+
+    },
+    "Paste" : {
 
     },
     "Press ⌘R to compile with pdfLaTeX." : {
@@ -263,6 +302,9 @@
 
     },
     "Remove from recent projects" : {
+
+    },
+    "Rename" : {
 
     },
     "Rendering…" : {
@@ -337,6 +379,9 @@
         }
       }
     },
+    "That name is already in use." : {
+
+    },
     "These formulas may require LaTeX packages. Add any missing imports to your document manually." : {
 
     },
@@ -372,6 +417,9 @@
     },
     "Warning" : {
 
+    },
+    "Welcome to %@" : {
+      "comment" : "Welcome heading. The placeholder is the app name."
     },
     "Welcome to Nitrile" : {
 

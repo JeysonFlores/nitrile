@@ -1,0 +1,48 @@
+name: Build and Release macOS App
+
+on:
+  push:
+    tags:
+      - 'v*' # Triggers on tags like v1.0.0, v2.1.3
+
+permissions:
+  contents: write # Required to create releases and upload assets
+
+jobs:
+  build-and-release:
+    runs-on: macos-latest
+
+    env:
+      APP_NAME: Nitrile
+      SCHEME: Nitrile
+      PROJECT: Nitrile.xcodeproj
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode version (Optional)
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: Build .app archive
+        run: |
+          xcodebuild archive \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/$APP_NAME.xcarchive" \
+            NITRILE_AUTOCOMPLETE=YES \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Extract and zip .app
+        run: |
+          cd "$RUNNER_TEMP/$APP_NAME.xcarchive/Products/Applications"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_NAME.app" "$RUNNER_TEMP/$APP_NAME-macOS.zip"
+
+      - name: Create GitHub Release & Upload Asset
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ runner.temp }}/${{ env.APP_NAME }}-macOS.zip
+          generate_release_notes: true

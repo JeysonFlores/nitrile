@@ -117,7 +117,7 @@ struct Workspace: View {
         }
         .background(WindowLayoutObserver(layout: $layout))
         .frame(minWidth: 900, minHeight: 580)
-        .background(LinearGradient(colors: [.indigo.opacity(0.09), .cyan.opacity(0.045)], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .background(LinearGradient(colors: [Color.accentColor.opacity(0.09), .cyan.opacity(0.045)], startPoint: .topLeading, endPoint: .bottomTrailing))
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 Button("Toggle sidebar", systemImage: "sidebar.left") { layout.sidebar.toggle() }
@@ -133,8 +133,16 @@ struct Workspace: View {
                 Button(action: compile) {
                     Label(running ? "Compiling" : "Compile", systemImage: "play.fill")
                         .labelStyle(.titleAndIcon)
-                }.buttonStyle(.glassProminent).tint(.indigo).disabled(running).keyboardShortcut("r")
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .frame(height: 30)
+                        .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(running)
+                .keyboardShortcut("r")
             }
+            .sharedBackgroundVisibility(.hidden)
         }
         .onAppear {
             if !started {

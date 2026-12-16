@@ -24,7 +24,7 @@ struct ProjectSidebar: View {
             .background {
                 // A single indicator can reverse mid-slide without crossfading buttons.
                 RoundedRectangle(cornerRadius: 6)
-                    .fill(.indigo)
+                    .fill(Color.accentColor)
                     .frame(width: segmentWidth)
                     .offset(x: (files == (direction == .leftToRight) ? 1 : -1) * (segmentWidth + segmentSpacing) / 2)
                     .allowsHitTesting(false)
@@ -187,12 +187,12 @@ private struct FolderRows: View {
                 Image(systemName: isOpen ? "chevron.down" : "chevron.right")
                     .font(.caption2).frame(width: 10).opacity(entry.directory ? 1 : 0)
                 Image(systemName: entry.directory ? "folder.fill" : "doc")
-                    .foregroundStyle(entry.directory ? Color.indigo : Color.secondary).frame(width: 16)
+                    .foregroundStyle(Color.accentColor).frame(width: 16)
                 Text(url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 6).frame(height: 28)
-            .background(current ? Color.indigo.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .background(current ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

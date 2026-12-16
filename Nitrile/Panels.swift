@@ -77,19 +77,17 @@ struct Library: View {
                 .frame(height: 42)
             Divider()
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 0) {
                     ForEach(groups.indices, id: \.self) { index in
                         let group = groups[index]
                         let rows = group.1.filter { query.isEmpty || $0.1.localizedCaseInsensitiveContains(query) || $0.2.localizedCaseInsensitiveContains(query) }
                         if !rows.isEmpty {
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text(group.0).font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.secondary).padding(.leading, 8).padding(.bottom, 5)
+                            SnippetSection(title: group.0, query: query) {
                                 ForEach(rows, id: \.1) { symbol, name, code in
                                     Button { insert(index == 1 ? "$\(code)$" : code) } label: {
                                         HStack(spacing: 10) {
                                             Text(symbol).font(.system(size: 17, design: .serif))
-                                                .foregroundStyle(.indigo).frame(width: 24)
+                                                .foregroundStyle(Color.accentColor).frame(width: 24)
                                             Text(name)
                                             Spacer()
                                         }.frame(height: 30).padding(.horizontal, 6).contentShape(Rectangle())
@@ -111,6 +109,57 @@ struct Library: View {
     }
 }
 
+private struct SnippetSection<Content: View>: View {
+    let title: String
+    let query: String
+    let content: Content
+    @AppStorage private var expanded: Bool
+    @State private var searchExpanded = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(title: String, query: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.query = query
+        self.content = content()
+        _expanded = AppStorage(wrappedValue: true, "snippets.expanded.\(title)")
+    }
+
+    var body: some View {
+        let visible = query.isEmpty ? expanded : searchExpanded
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {
+                    if query.isEmpty { expanded.toggle() } else { searchExpanded.toggle() }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Path { path in
+                        path.move(to: CGPoint(x: 4, y: 2))
+                        path.addLine(to: CGPoint(x: 8, y: 6))
+                        path.addLine(to: CGPoint(x: 4, y: 10))
+                    }
+                        .stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                        .frame(width: 12, height: 12)
+                        .rotationEffect(.degrees(visible ? 90 : 0), anchor: .center)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: visible)
+                        .accessibilityHidden(true)
+                    Text(title).font(.subheadline.weight(.semibold))
+                    Spacer()
+                }
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .frame(height: 30)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .modifier(SidebarRowHover())
+            .accessibilityValue(visible ? "Expanded" : "Collapsed")
+            if visible { content }
+        }
+        .onChange(of: query) { searchExpanded = true }
+    }
+}
+
 struct SidebarRowHover: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     @State private var hovered = false
@@ -119,7 +168,7 @@ struct SidebarRowHover: ViewModifier {
         content
             .background {
                 RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.indigo.opacity(scheme == .dark ? 0.18 : 0.09))
+                    .fill(Color.accentColor.opacity(scheme == .dark ? 0.18 : 0.09))
                     .opacity(hovered ? 1 : 0)
                     .animation(.easeOut(duration: 0.12), value: hovered)
             }

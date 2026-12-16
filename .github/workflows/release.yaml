@@ -31,7 +31,7 @@ jobs:
             -scheme "$SCHEME" \
             -configuration Release \
             -archivePath "$RUNNER_TEMP/$APP_NAME.xcarchive" \
-            NITRILE_AUTOCOMPLETE=YES \
+            NITRILE_AUTOCOMPLETE=YES \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO

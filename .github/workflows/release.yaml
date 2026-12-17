@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-and-release:
-    runs-on: macos-latest
+    runs-on: self-hosted
 
     env:
       APP_NAME: Nitrile

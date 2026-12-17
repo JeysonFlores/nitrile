@@ -16,7 +16,14 @@ struct Suggestion: Sendable {
     let label: String
     let text: String
     let range: NSRange
-    let isCommand: Bool
+    enum Kind { case plain, command, entry, field }
+    let kind: Kind
+}
+
+extension URL {
+    var texLanguage: LanguageIdentifier {
+        pathExtension.lowercased() == "bib" ? .bibtex : .latex
+    }
 }
 
 // One server per open source editor.
@@ -109,7 +116,7 @@ actor Client {
         let source = text.hasSuffix("\n") ? text : text + "\n"
         version += 1
         if version == 1 {
-            let item = TextDocumentItem(uri: uri, languageId: .latex, version: version, text: source)
+            let item = TextDocumentItem(uri: uri, languageId: file.texLanguage, version: version, text: source)
             try await server.textDocumentDidOpen(.init(textDocument: item))
         } else {
             let change = TextDocumentContentChangeEvent(range: nil, rangeLength: nil, text: source)
@@ -144,11 +151,16 @@ actor Client {
                   end.character <= string.length - (caret - column) else { return nil }
             let range = NSRange(location: caret - column + start.character,
                                 length: end.character - start.character)
-            // Exact command matches still insert braces or move into an existing argument.
-            let isCommand = range.location > 0 &&
-                string.substring(with: NSRange(location: range.location - 1, length: 1)) == "\\"
-            guard isCommand || string.substring(with: range) != edit.newText else { return nil }
-            return Suggestion(label: item.label, text: edit.newText, range: range, isCommand: isCommand)
+            let kind: Suggestion.Kind
+            if range.location > 0 && string.character(at: range.location - 1) == 92 {
+                kind = .command
+            } else if file.texLanguage == .bibtex {
+                kind = edit.newText.hasPrefix("@") ? .entry : .field
+            } else {
+                kind = .plain
+            }
+            guard kind != .plain || string.substring(with: range) != edit.newText else { return nil }
+            return Suggestion(label: item.label, text: edit.newText, range: range, kind: kind)
         }
     }
 

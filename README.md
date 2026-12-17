@@ -47,13 +47,21 @@ Run the project tests with `bash Scripts/test-projects.sh`. Add `--snippets` to 
 
 ## Editing and compiling
 
-Command-R builds a snapshot twice with pdfLaTeX. Each pass has a 60-second timeout. Save beside your graphics and included files so relative paths resolve. The preview retains the last successful PDF on errors. Export it from the preview toolbar.
+Command-R compiles a snapshot of the active editor. Open the main LaTeX document before compiling and save any changes to included files or bibliographies. Relative paths resolve from the active document’s folder. The preview retains the last successful PDF on errors. Export it from the preview toolbar.
+
+Choose the compiler when building Nitrile. The default, `NITRILE_LATEX_BACKEND=pdflatex`, runs pdfLaTeX twice. To let latexmk schedule pdfLaTeX, BibTeX, Biber and MakeIndex as needed, install the required tools and build with
+
+    xcodebuild -project Nitrile.xcodeproj -scheme Nitrile -configuration Debug \
+      -derivedDataPath build NITRILE_LATEX_BACKEND=latexmk build
+
+Either backend works with `NITRILE_AUTOCOMPLETE=YES`. Each direct pdfLaTeX pass or the entire latexmk invocation has a 60-second timeout. Nitrile disables automatic latexmkrc loading and keeps intermediate files in a temporary directory. If latexmk is missing, the build log announces a fallback to two pdfLaTeX passes. Compilation errors do not trigger fallback.
 
 Command-backtick toggles the bottom panel. The terminal starts in the explorer’s root folder. Changing that root restarts the shell. An untitled document with no selected folder shows a folder picker prompt instead. The shell runs as your user. Only compile trusted documents. Shell escape is disabled, but the app is unsandboxed.
 
-Run the compiler smoke tests from the project root with
+Run the compiler smoke tests from the project root. The second command also requires latexmk, MakeIndex, BibTeX, biblatex and Biber.
 
     swiftc Nitrile/Domain/Diagnostics.swift Nitrile/Infrastructure/LaTeX/Compiler.swift Tests/main.swift -o /tmp/nitrile-check && /tmp/nitrile-check
+    swiftc -D NITRILE_LATEXMK Nitrile/Domain/Diagnostics.swift Nitrile/Infrastructure/LaTeX/Compiler.swift Tests/main.swift -o /tmp/nitrile-mk && /tmp/nitrile-mk
 
 Run the highlighting, editing and undo checks in light and dark mode with
 
@@ -125,7 +133,7 @@ The gutter counts source lines, so wrapped lines keep their original number. Red
 
 All builds parse pdfLaTeX output after Command-R. The compiler stops at the first fatal error. When a precise range is unavailable, Nitrile marks the reported line. Editing clears old compiler markers. Compile again to refresh them. The optional TexLab build also reports live diagnostics after a short typing pause, without compiling.
 
-## Optional LaTeX autocomplete and live diagnostics
+## Optional LaTeX and BibTeX autocomplete and live diagnostics
 
 A normal Xcode build leaves autocomplete off. To build with it, run this from the project root.
 
@@ -134,6 +142,8 @@ A normal Xcode build leaves autocomplete off. To build with it, run this from th
     open build/Build/Products/Debug/Nitrile.app
 
 Type a prefix such as `\fra`, `\begin{ite` or `\ref{`. Use the arrow keys to select, Tab or Return to insert, or Escape to dismiss. The popup also accepts clicks. The editor synchronizes the current buffer with a local TexLab process as you edit. Saved files use their enclosing directory. Untitled documents have no project context.
+
+All builds highlight BibTeX syntax in `.bib` files. With autocomplete enabled, type `@art` to insert `@article{}` or start a field with `tit` to insert `title = {}`. The cursor moves inside the braces. In a LaTeX document, type `\cite{` to see keys from linked bibliography files.
 
 Omit the flag to return to the standard build, even in the same build directory. The default build skips the separate Swift package, removes any previous bundled helper and notices, and uses a nil completion provider. No runtime preference enables the feature.
 

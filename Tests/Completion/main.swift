@@ -64,6 +64,50 @@ MainActor.assumeIsolated {
             precondition(problems.isEmpty != invalid, "Live reports did not update")
         }
         print("Live diagnostics reported and cleared")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try! FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        text = ""
+        host.rootView = SourceEditor(text: Binding(get: { text }, set: { text = $0 }),
+                                     selection: selection, file: root.appendingPathComponent("refs.bib"),
+                                     live: { problems = $0 })
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
+        let bib = selection.view!
+        window.makeFirstResponder(bib)
+        func acceptBib(_ prefix: String, expected: String) {
+            bib.insertText(prefix, replacementRange: NSRange(location: 0, length: text.utf16.count))
+            let deadline = Date(timeIntervalSinceNow: 5)
+            while window.childWindows?.isEmpty != false && Date() < deadline {
+                RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+            }
+            bib.doCommand(by: #selector(NSResponder.insertTab(_:)))
+            precondition(text == expected, "Got \(text) for \(prefix)")
+            precondition(bib.selectedRange().location == expected.utf16.count - 1)
+        }
+        acceptBib("@art", expected: "@article{}")
+        acceptBib("@article{key,\n  tit", expected: "@article{key,\n  title = {}")
+        bib.undoManager?.undo()
+        precondition(text == "@article{key,\n  tit")
+        let existing = "@article{key, tit = {Keep me}}"
+        bib.insertText(existing, replacementRange: NSRange(location: 0, length: text.utf16.count))
+        bib.setSelectedRange(NSRange(location: (existing as NSString).range(of: "tit").upperBound, length: 0))
+        bib.doCommand(by: #selector(NSTextView.complete(_:)))
+        let fieldDeadline = Date(timeIntervalSinceNow: 5)
+        while window.childWindows?.isEmpty != false && Date() < fieldDeadline {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+        }
+        bib.doCommand(by: #selector(NSResponder.insertTab(_:)))
+        precondition(text == "@article{key, title = {Keep me}}", "Existing assignment changed: \(text)")
+        precondition(bib.selectedRange().location == (text as NSString).range(of: "Keep").location)
+        for (input, invalid) in [("@article{key, title = }", true), ("@article{key, title = {Test}}", false)] {
+            bib.insertText(input, replacementRange: NSRange(location: 0, length: text.utf16.count))
+            let deadline = Date(timeIntervalSinceNow: 5)
+            while problems.isEmpty == invalid && Date() < deadline {
+                RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+            }
+            precondition(problems.isEmpty != invalid, "BibTeX reports did not update")
+        }
+        print("BibTeX completions, undo and diagnostics passed")
         print("Exact matches, Tab, Return, cursor placement, existing braces and undo passed")
     }
     window.contentView = nil

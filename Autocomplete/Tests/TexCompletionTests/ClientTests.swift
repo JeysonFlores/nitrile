@@ -20,6 +20,21 @@ final class ClientTests: XCTestCase {
         await client.stop()
     }
 
+    func testLinkedBibliography() async throws {
+        let path = try XCTUnwrap(ProcessInfo.processInfo.environment["TEXLAB"])
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try "@article{smith2025, title={Example}}".write(to: root.appendingPathComponent("refs.bib"),
+                                                       atomically: true, encoding: .utf8)
+        let client = Client(executable: URL(fileURLWithPath: path), file: root.appendingPathComponent("main.tex"))
+        defer { Task { await client.stop() } }
+        let source = #"\bibliography{refs}\cite{sm"#
+        let results = try await client.suggestions(text: source, caret: source.utf16.count)
+        XCTAssertEqual(results.first?.text, "smith2025")
+        XCTAssertEqual(results.first?.kind, .plain)
+    }
+
     func testTexLab() async throws {
         let path = try XCTUnwrap(ProcessInfo.processInfo.environment["TEXLAB"])
         let client = Client(executable: URL(fileURLWithPath: path), file: nil)

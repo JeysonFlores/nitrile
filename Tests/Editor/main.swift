@@ -69,6 +69,30 @@ MainActor.assumeIsolated {
         precondition(source == original && color("\\section") == .systemBlue)
         print(mode, "passed")
     }
+    source = "@article{smith,\n title = {A {nested},\n 🌙 value},\n year = \"2026\"\n}\n% note"
+    let bib = SourceSelection()
+    window.contentView = NSHostingView(rootView: SourceEditor(
+        text: Binding(get: { source }, set: { source = $0 }), selection: bib,
+        file: URL(fileURLWithPath: "/tmp/refs.BIB")))
+    settle()
+    let editor = bib.view!
+    func bibColor(_ token: String) -> NSColor? {
+        let index = (source as NSString).range(of: token).location
+        return editor.layoutManager?.temporaryAttribute(.foregroundColor, atCharacterIndex: index,
+                                                        effectiveRange: nil) as? NSColor
+    }
+    for mode in [NSAppearance.Name.aqua, .darkAqua] {
+        window.appearance = NSAppearance(named: mode)
+        settle()
+        precondition(bibColor("@article") == .systemIndigo && bibColor("smith") == .systemPink)
+        precondition(bibColor("title") == .systemBlue && bibColor("=") == .systemPurple)
+        precondition(bibColor("value") == .systemGreen && bibColor("2026") == .systemGreen)
+        precondition(bibColor("note") == .secondaryLabelColor)
+    }
+    editor.insertText("new", replacementRange: (source as NSString).range(of: "nested"))
+    settle()
+    precondition(bibColor("new") == .systemGreen && bibColor("year") == .systemBlue)
+    print("BibTeX highlighting passed")
     let historical = SourceSelection()
     window.contentView = NSHostingView(rootView: SourceEditor(text: .constant(original),
                                                               selection: historical, readOnly: true))

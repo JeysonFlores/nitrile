@@ -1,6 +1,12 @@
 #!/bin/bash
 set -euo pipefail
 
+# This build phase runs for both standard and autocomplete-enabled builds.
+case "${NITRILE_LATEX_BACKEND:-pdflatex}" in
+    pdflatex|latexmk) ;;
+    *) echo "error: NITRILE_LATEX_BACKEND must be pdflatex or latexmk"; exit 1 ;;
+esac
+
 helper="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/texlab"
 notices="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/AutocompleteNotices"
 if [[ "${NITRILE_AUTOCOMPLETE:-NO}" != YES ]]; then

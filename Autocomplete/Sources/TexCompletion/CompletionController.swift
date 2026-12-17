@@ -95,7 +95,10 @@ public final class CompletionController {
         let string = view.string as NSString
         let start = max(0, index - 160)
         let prefix = string.substring(with: NSRange(location: start, length: index - start))
-        guard manual || prefix.range(of: #"\\(?:[a-zA-Z@]*|[a-zA-Z@]+\*?(?:\[[^\]\n]*\])?\{[^{}\n]*)$"#,
+        let bibTrigger = file?.texLanguage == .bibtex &&
+            prefix.range(of: #"(?:@[a-zA-Z]*|(?:^|[,\n])[ \t]*[a-zA-Z][a-zA-Z0-9_-]*)$"#,
+                         options: .regularExpression) != nil
+        guard manual || bibTrigger || prefix.range(of: #"\\(?:[a-zA-Z@]*|[a-zA-Z@]+\*?(?:\[[^\]\n]*\])?\{[^{}\n]*)$"#,
                                      options: .regularExpression) != nil else { return }
         editor = view
         caret = index
@@ -158,11 +161,25 @@ public final class CompletionController {
         let existingBrace = end < source.length && source.substring(with: NSRange(location: end, length: 1)) == "{"
         var replacement = suggestion.text
         var insertionPoint = range.location + replacement.utf16.count
-        if suggestion.isCommand {
+        switch suggestion.kind {
+        case .plain:
+            break
+        case .field:
+            let tail = source.substring(with: NSRange(location: end, length: source.lineRange(
+                for: NSRange(location: end, length: 0)).upperBound - end)) as NSString
+            let assignment = tail.range(of: #"^[ \t]*=[ \t]*[{"]?"#, options: .regularExpression)
+            if assignment.location == NSNotFound {
+                replacement += " = {}"
+                insertionPoint += 4
+            } else {
+                insertionPoint += assignment.length
+            }
+        case .entry, .command:
             if replacement.hasSuffix("{}") {
                 insertionPoint -= 1
             } else {
-                if !existingBrace { replacement += "{}" }
+                let existingParen = suggestion.kind == .entry && end < source.length && source.character(at: end) == 40
+                if !existingBrace && !existingParen { replacement += "{}" }
                 insertionPoint += 1
             }
         }

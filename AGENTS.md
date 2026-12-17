@@ -18,7 +18,7 @@ See `README.md` for user workflows, project JSON examples and setup. Paths in th
 | Scenes, launch, reopen, commands | `App/NitrileApp.swift`, `LaunchDelegate.swift`, `ProjectCommands.swift` | `App/ProjectLauncher.swift`, `Infrastructure/Documents/ProjectCloser.swift` |
 | Welcome, recent projects, formula selection | `Features/Welcome/` | `Infrastructure/Projects/`, `Infrastructure/Documents/ProjectRequest.swift` |
 | Window composition, toolbar, panes, restoration | `Features/Workspace/Workspace.swift` | `WorkspaceLayout.swift`, `WindowLayoutObserver.swift`, `PaneDivider.swift` in that folder |
-| Editing, selection, undo, font, highlighting, gutter | `Features/Editor/SourceEditor.swift` and its coordinator | `EditorSettings.swift`, `LatexHighlight.swift`, `EditorMarks.swift`, `Domain/Diagnostics.swift` |
+| Editing, selection, undo, font, highlighting, gutter | `Features/Editor/SourceEditor.swift` and its coordinator | `EditorSettings.swift`, `LatexHighlight.swift`, `BibTeXHighlight.swift`, `EditorMarks.swift`, `Domain/Diagnostics.swift` |
 | Completion and live diagnostics | `Features/Editor/EditorCompletionProvider.swift` | `Infrastructure/Completion/`, repository-root `Autocomplete/Sources/TexCompletion/` |
 | Formula search, insertion, packages | `Features/Formulas/Library.swift` | `Domain/Formulas.swift`, `Domain/ProjectConfig.swift`, repository-root `StaticData/snippets.json` |
 | CLI chat, attachments, session restoration | `Features/Agent/`, `Features/Explorer/SidebarRail.swift` | `Infrastructure/Agent/` |
@@ -48,7 +48,7 @@ See `README.md` for user workflows, project JSON examples and setup. Paths in th
 
 ### Build and diagnostics
 
-- Command-R captures source, URL and generation. `BuildModel.running` prevents concurrent requests for the current document. Render off the main actor. Keep both pdfLaTeX passes, per-pass 60-second timeout, temporary output cleanup and disabled shell escape.
+- Command-R captures source, URL and generation. `BuildModel.running` prevents concurrent requests for the current document. Render off the main actor. `NITRILE_LATEX_BACKEND` selects two pdfLaTeX passes (default `pdflatex`) or one `latexmk` invocation with automatic rc loading disabled. Preserve the 60-second timeout per invocation, temporary output cleanup, final-pass diagnostics and disabled shell escape.
 - Success installs a valid PDF, preserves the page where possible and records rendered source. Failure keeps the last good PDF and opens Problems or Build log. Edits clear issues. Compare current source before publishing diagnostics. A reset changes generation so an old task cannot update the new file or clear its running flag.
 - Merge compiler and live issues through `Problem.merge`. Navigation may switch to an included file. Locations without a line lead to the log. Command-backtick toggles the console.
 
@@ -99,6 +99,7 @@ swiftc Nitrile/Domain/Agent/*.swift Nitrile/Infrastructure/Agent/*.swift Nitrile
 bash Scripts/test-projects.sh --render
 bash Scripts/test-projects.sh --snippets
 swiftc Nitrile/Domain/Diagnostics.swift Nitrile/Infrastructure/LaTeX/Compiler.swift Tests/main.swift -o /tmp/nitrile-check && /tmp/nitrile-check
+swiftc -D NITRILE_LATEXMK Nitrile/Domain/Diagnostics.swift Nitrile/Infrastructure/LaTeX/Compiler.swift Tests/main.swift -o /tmp/nitrile-mk && /tmp/nitrile-mk
 swiftc Nitrile/Domain/Diagnostics.swift Nitrile/Features/Editor/*.swift Nitrile/Infrastructure/Completion/*.swift Tests/Editor/main.swift -o /tmp/nit-editor-test && /tmp/nit-editor-test
 swiftc Nitrile/Domain/GitModels.swift Nitrile/Infrastructure/Git/GitRepository.swift Tests/Git/main.swift -o /tmp/nitrile-git-check && /tmp/nitrile-git-check
 swiftc Nitrile/Features/Workspace/WorkspaceLayout.swift Tests/Layout/main.swift -o /tmp/nit-layout-unit && /tmp/nit-layout-unit

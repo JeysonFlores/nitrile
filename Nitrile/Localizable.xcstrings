@@ -265,6 +265,12 @@
     "Paste" : {
 
     },
+    "latexmk was not found. Falling back to two pdfLaTeX passes." : {
+
+    },
+    "Press ⌘R to compile with latexmk." : {
+
+    },
     "Press ⌘R to compile with pdfLaTeX." : {
 
     },

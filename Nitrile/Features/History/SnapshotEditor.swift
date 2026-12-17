@@ -39,7 +39,8 @@ private struct HistoricalFile: View {
     var body: some View {
         Group {
             if let source {
-                SourceEditor(text: .constant(source), selection: selection, readOnly: true)
+                SourceEditor(text: .constant(source), selection: selection, readOnly: true,
+                             file: repository.root.appendingPathComponent(entry.id))
             } else if let pdf {
                 Preview(view: pdf)
             } else if let image {

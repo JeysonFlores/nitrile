@@ -56,7 +56,8 @@ struct SourceEditor: NSViewRepresentable {
         scroll.rulersVisible = true
         view.refreshLines()
         selection.view = view
-        LatexHighlight.apply(to: view)
+        context.coordinator.language = EditorLanguage(file: file)
+        context.coordinator.language.apply(to: view)
         return scroll
     }
 
@@ -70,13 +71,18 @@ struct SourceEditor: NSViewRepresentable {
             if !editable { context.coordinator.completion?.dismiss() }
         }
         context.coordinator.applyFont(family, size: size, to: view)
+        let language = EditorLanguage(file: file)
+        let switched = context.coordinator.language != language
+        context.coordinator.language = language
         if view.string != text, !view.hasMarkedText() {
             context.coordinator.completion?.dismiss()
             let caret = view.selectedRange().location
             view.string = text
             view.refreshLines()
             view.setSelectedRange(NSRange(location: min(caret, text.utf16.count), length: 0))
-            LatexHighlight.apply(to: view)
+            language.apply(to: view)
+        } else if switched {
+            language.apply(to: view)
         }
         view.updateMarks(issues.filter { $0.belongs(to: file) })
         context.coordinator.completion?.reportIssues { [weak view] reports in
@@ -95,6 +101,7 @@ struct SourceEditor: NSViewRepresentable {
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
+        var language = EditorLanguage.latex
         var completion: EditorCompletionProvider?
 
         func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
@@ -137,7 +144,7 @@ struct SourceEditor: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let view = notification.object as? NSTextView else { return }
             (view as? SourceTextView)?.refreshLines()
-            LatexHighlight.apply(to: view, edit: changed)
+            language.apply(to: view, edit: changed)
             changed = nil
             text.wrappedValue = view.string
             completion?.changed(view, manual: false)
